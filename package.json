@@ -1,0 +1,34 @@
+{
+  "name": "miroitier",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Miroitier : éditeur Markdown bidirectionnel autonome (un seul fichier HTML) — source à gauche, rendu modifiable à droite.",
+  "author": "Adrien LANGLOIS",
+  "license": "GPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TontonTatillon/miroitier.git"
+  },
+  "homepage": "https://github.com/TontonTatillon/miroitier",
+  "bugs": {
+    "url": "https://github.com/TontonTatillon/miroitier/issues"
+  },
+  "type": "commonjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test:unit": "node --test \"test/unit/*.test.js\"",
+    "test:browser": "npm run build && node --test --test-concurrency=1 \"test/browser/*.test.js\"",
+    "test": "npm run test:unit && npm run test:browser",
+    "test:fuzz": "node --test --test-concurrency=1 \"test/browser/fuzz.test.js\""
+  },
+  "devDependencies": {
+    "jsdom": "^26.0.0",
+    "playwright-core": "^1.50.0"
+  },
+  "optionalDependencies": {
+    "@sparticuz/chromium": "^138.0.0"
+  }
+}

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later — Miroitier, Copyright (C) 2026 Adrien LANGLOIS — voir LICENSE.md -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Miroitier — éditeur Markdown bidirectionnel</title>
+<meta name="claude:search" content="Éditeur Markdown en deux volets : la source Markdown à gauche, l'aperçu mis en forme à droite. Les deux côtés sont modifiables et restent synchronisés. Barre d'outils à icônes, édition de tableaux, ouverture et enregistrement de fichiers .md. Sobre, clair ou sombre, proche d'un éditeur WYSIWYG.">
+<style>
+/*{{STYLES}}*/
+</style>
+</head>
+<body>
+<header>
+  <div class="tb" id="tb"></div><span class="sp"></span><div class="tb" id="fb"></div>
+  <input type="file" id="file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
+</header>
+<div id="tbar" class="tb" hidden aria-label="Édition du tableau"></div>
+<main>
+  <section class="pane" id="left"><div class="ed"><pre id="hl" aria-hidden="true"></pre><textarea id="src" spellcheck="false" aria-label="Source Markdown"></textarea></div></section>
+  <div id="div" role="separator" aria-orientation="vertical" title="Glisser pour redimensionner"></div>
+  <section class="pane" id="right"><div id="pre" contenteditable="true" aria-label="Aperçu modifiable"></div></section>
+</main>
+<div id="about" hidden role="dialog" aria-modal="true" aria-labelledby="ab-h"><div class="box">
+  <h3 id="ab-h">À propos de Miroitier</h3>
+  <p>Éditeur Markdown bidirectionnel autonome — version <b id="ab-v">{{VERSION}}</b></p>
+  <p>© 2026 Adrien LANGLOIS. Logiciel libre sous licence GNU GPL version 3 ou ultérieure.</p>
+  <ul>
+    <li><a href="https://github.com/TontonTatillon/miroitier/blob/main/LICENSE.md" target="_blank" rel="noopener noreferrer">Licence (GPL-3.0-or-later)</a></li>
+    <li><a href="https://github.com/TontonTatillon/miroitier/blob/main/legal/CGU.md" target="_blank" rel="noopener noreferrer">Conditions générales d'utilisation (français, fait foi)</a></li>
+    <li><a href="https://github.com/TontonTatillon/miroitier/blob/main/legal/TERMS.md" target="_blank" rel="noopener noreferrer">Terms of Use (English translation)</a></li>
+    <li><a href="https://github.com/TontonTatillon/miroitier/blob/main/legal/THIRD-PARTY-NOTICES.md" target="_blank" rel="noopener noreferrer">Composants tiers et licences</a></li>
+    <li><a href="https://github.com/TontonTatillon/miroitier" target="_blank" rel="noopener noreferrer">Dépôt officiel</a></li>
+  </ul>
+  <p class="ab-note">Miroitier fonctionne en local : vos documents ne sont pas transmis. Seule exception : l'affichage des formules télécharge MathJax depuis un CDN.</p>
+  <div class="btns"><button id="ab-close">Fermer</button></div>
+</div></div>
+<footer id="sb">
+  <span id="msg" role="status" aria-live="polite"></span>
+  <span class="seg" id="s-doc" style="min-width:27ch"></span>
+  <span class="seg" id="s-pos" style="min-width:27ch"></span>
+  <span class="seg" id="s-sel" style="min-width:9ch"></span>
+</footer>
+<div id="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="dh"><div class="box">
+  <h3 id="dh"></h3>
+  <label><span id="l1"></span><input id="d1" autocomplete="off"></label>
+  <label><span id="l2"></span><input id="d2" autocomplete="off"></label>
+  <div class="btns"><button id="dok">OK</button><button id="dcancel">Annuler</button><button id="drm">Retirer le lien</button></div>
+</div></div>
+<script>
+/*{{SCRIPT}}*/
+</script>
+</body>
+</html>
