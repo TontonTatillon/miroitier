@@ -1,5 +1,7 @@
 # Miroitier — éditeur Markdown bidirectionnel autonome
 
+**[Télécharger miroitier.html (v1.0.0)](https://github.com/TontonTatillon/miroitier/releases/download/v1.0.0/miroitier.html)**
+
 Éditeur Markdown dans une page HTML unique, sans serveur ni installation : le texte Markdown est à gauche, le rendu mis en forme à droite, et **le rendu est modifiable** — ce que vous changez à droite est réécrit en Markdown à gauche. Source colorisée comme dans Notepad++, tableaux éditables, annuler/refaire, copie vers Word et impression PDF en A4.
 
 > **Langue / Language** : Français (cette page)
