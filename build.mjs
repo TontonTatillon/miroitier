@@ -2,9 +2,25 @@
 // Miroitier — Copyright (C) 2026 Adrien LANGLOIS — voir LICENSE.md
 // Assemble src/ en un seul fichier autonome : dist/miroitier.html
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {build} from 'esbuild';
 const r=f=>readFileSync(new URL('./src/'+f,import.meta.url),'utf8');
-const script=r('markdown.js')+'\n'+r('highlight.js')+'\n'+r('app.js');
-const html=r('index.html').replace('/*{{STYLES}}*/',()=>r('styles.css')).replace('/*{{SCRIPT}}*/',()=>script).replace('{{VERSION}}',()=>JSON.parse(readFileSync(new URL('./package.json',import.meta.url),'utf8')).version);
+const root=fileURLToPath(new URL('.',import.meta.url));
+const [mermaid]=(await build({
+  absWorkingDir:root,
+  stdin:{contents:'export { default } from "mermaid";',resolveDir:root},
+  bundle:true,format:'iife',globalName:'bundledMermaid',minify:true,write:false,
+  charset:'ascii',legalComments:'inline',logLevel:'warning',supported:{'template-literal':false},
+})).outputFiles;
+const script=['markdown.js','highlight.js','diagrams.js','app.js','editors.js'].map(r).join('\n');
+const notices=readFileSync(new URL('./legal/THIRD-PARTY-NOTICES.md',import.meta.url),'utf8');
+const html=r('index.html')
+  .replace('{{FAVICON}}',()=>encodeURIComponent(r('favicon.svg')))
+  .replace('{{THIRD_PARTY_NOTICES}}',()=>notices.replace(/<\/script/gi,'&lt;/script'))
+  .replace('/*{{STYLES}}*/',()=>r('styles.css'))
+  .replace('/*{{MERMAID}}*/',()=>mermaid.text)
+  .replace('/*{{SCRIPT}}*/',()=>script)
+  .replace('{{VERSION}}',()=>JSON.parse(readFileSync(new URL('./package.json',import.meta.url),'utf8')).version);
 mkdirSync(new URL('./dist/',import.meta.url),{recursive:true});
 writeFileSync(new URL('./dist/miroitier.html',import.meta.url),html);
 console.log('dist/miroitier.html',html.length,'octets');

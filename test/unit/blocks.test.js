@@ -107,3 +107,29 @@ test('le Markdown réécrit est toujours stable (idempotence sur des cas limites
     assert.equal(outlineOf(once), outlineOf(md), JSON.stringify(md));
   }
 });
+test('une image HTML multiligne garde ses attributs et sa syntaxe après une modification du rendu', () => {
+  const image = '<img src="photo.jpg"\n    alt="Photo &amp; détail"\n    width="600" height="300"\n    style="border:2px solid black;\n           border-radius:10px;">';
+  const root = render(`${image}\n\n![Simple](simple.jpg)`);
+  const [formatted, simple] = root.querySelectorAll('img');
+  assert.equal(formatted.alt, 'Photo & détail');
+  assert.equal(formatted.getAttribute('width'), '600');
+  assert.equal(formatted.getAttribute('height'), '300');
+  assert.equal(formatted.style.borderRadius, '10px');
+  assert.equal(simple.hasAttribute('data-image-html'), false);
+  root.appendChild(root.ownerDocument.createElement('p')).textContent = 'Texte ajouté';
+  const markdown = html2md(root);
+  assert.ok(markdown.includes(image));
+  assert.ok(markdown.includes('![Simple](simple.jpg)'));
+  assert.deepEqual(outline(root), outline(render(markdown)));
+});
+
+test('un bloc Mermaid conserve son code lorsque le rendu change', () => {
+  const code = 'flowchart LR\n  A[Entrée] --> B[Sortie]';
+  const root = render(`~~~mermaid\n${code}\n~~~\n\nSuite`);
+  const diagram = root.querySelector('figure[data-mermaid]');
+  assert.equal(diagram.dataset.mermaid, code);
+  diagram.querySelector('pre').textContent = 'Aperçu du diagramme';
+  const markdown = html2md(root);
+  assert.ok(markdown.includes(`\`\`\`mermaid\n${code}\n\`\`\``));
+  assert.deepEqual(outline(root), outline(render(markdown)));
+});

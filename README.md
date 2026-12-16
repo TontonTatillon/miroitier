@@ -17,10 +17,12 @@
 - **Barre d'outils à icônes** (infobulles, aucun texte dans les boutons) ; boutons grisés quand ils n'ont pas de sens à l'endroit du curseur
 - **Annuler / refaire** (`Ctrl+Z` / `Ctrl+Y`) commun aux deux volets, y compris pour les tableaux
 - **Édition de tableaux** dans le rendu : barre d'édition, `Tab` / `Maj+Tab`, flèches ↑ / ↓
-- **Barre d'état** : lettres, mots, lignes, position du curseur (Ln, Col, Pos), caractères sélectionnés, messages ; coche verte sur le bouton après une action
+- **Barre d'état** : caractères (espaces et sauts de ligne compris), lettres, mots, lignes, position du curseur (Ln, Col, Pos), sélection et messages
 - **Copie vers Word** (HTML sobre : styles *Titre 1…6*, listes, tableaux) et **impression PDF** A4 avec coupures de page soignées
 - **Menu « À propos »** : version, licence, CGU, composants tiers
-- **Thème clair/sombre** selon le système, sauvegarde automatique dans le navigateur
+- **Thème** système, clair ou sombre. Le bouton de thème mémorise le choix dans le navigateur.
+- **Diagrammes Mermaid** dans les blocs de code balisés `mermaid`. Le moteur est intégré au HTML et le crayon ouvre le code du diagramme et son aperçu côte à côte.
+- **Images HTML** avec dimensions, style CSS et aperçu avant validation. Les balises `<img>` sont conservées lors des modifications du rendu.
 
 ## Utiliser Miroitier
 
@@ -57,6 +59,9 @@ src/
   markdown.js           # Bibliothèque : Markdown→HTML, HTML→Markdown, export Word, plan structurel (tests)
   highlight.js          # Colorisation de la source (langage Markdown de Notepad++)
   app.js                # Interface : barre d'outils, historique, tableaux, barre d'état, copie Word
+  diagrams.js           # Rendu local des diagrammes avec Mermaid
+  editors.js            # Dialogues d'édition d'image HTML et de diagramme
+  favicon.svg           # Icône du fichier HTML autonome
 build.mjs               # Assemble src/ en un seul fichier dans dist/
 dist/
   miroitier.html        # Livrable autonome (généré par le build)
@@ -79,7 +84,7 @@ LICENSE.md              # Texte intégral de la GNU GPL version 3 (anglais)
 Prérequis : Node.js ≥ 20.
 
 ```bash
-# Installer les dépendances (outils de test uniquement)
+# Installer les dépendances de compilation et de test
 npm install
 
 # Assembler src/ -> dist/miroitier.html
@@ -120,7 +125,7 @@ Miroitier fonctionne en local et ne transmet aucun document (voir les CGU).
 
 - **Licence** : GNU GPL version 3 ou ultérieure, © 2026 Adrien LANGLOIS — texte intégral dans [LICENSE.md](LICENSE.md), avis de copyright dans [legal/NOTICE.md](legal/NOTICE.md). La traduction française de l'avis, informative, se trouve dans [legal/LICENSE.fr.md](legal/LICENSE.fr.md).
 - **Conditions d'utilisation** : [CGU](legal/CGU.md) (français, fait foi) ; traduction anglaise dans [legal/TERMS.md](legal/TERMS.md).
-- **Composants tiers** (MathJax, Lucide, Notepad++) : liste et textes de licence dans [legal/THIRD-PARTY-NOTICES.md](legal/THIRD-PARTY-NOTICES.md).
+- **Composants tiers** (MathJax, Mermaid, Lucide, Notepad++) : liste et textes de licence dans [legal/THIRD-PARTY-NOTICES.md](legal/THIRD-PARTY-NOTICES.md).
 - **Contact** : `https://github.com/TontonTatillon/miroitier/issues`.
 
 ## Archives

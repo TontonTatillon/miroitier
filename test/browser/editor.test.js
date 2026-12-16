@@ -39,8 +39,9 @@ const cellPos = (p) => p.evaluate(() => { const n = getSelection().anchorNode; c
 const rowCount = (p) => p.locator('#pre tr').count();
 
 test('la page se charge sans erreur et la barre d\'outils est complète', () => withPage(async (p) => {
-  assert.equal(await p.locator('#tb button').count(), 19, 'boutons de la barre d\'outils');
-  for (const a of ['undo', 'redo', 'h1', 'h2', 'h3', 'h4', 'ul', 'ol', 'task', 'q', 'pre', 'a', 'img', 'tbl', 'hr']) assert.equal(await p.locator(`[data-a=${a}]`).count(), 1, a);
+  assert.equal(await p.locator('#tb button').count(), 20, 'boutons de la barre d\'outils');
+  for (const a of ['undo', 'redo', 'h1', 'h2', 'h3', 'h4', 'ul', 'ol', 'task', 'q', 'pre', 'a', 'img', 'imgHtml', 'tbl', 'hr']) assert.equal(await p.locator(`[data-a=${a}]`).count(), 1, a);
+  assert.match(await p.getAttribute('link[rel=icon]', 'href'), /^data:image\/svg\+xml,/);
   assert.equal(await p.locator('#tbar').isHidden(), true, 'barre de tableau masquée hors tableau');
 }));
 
@@ -288,7 +289,7 @@ test('bouton Word : icône seule (infobulle) et message de collage complet', () 
 test('barre d\'état : lettres, mots, lignes, position du curseur et sélection', () => withPage(async (p) => {
   await setMd(p, 'Bonjour le monde\nLigne 2');
   await p.waitForFunction(() => /Lettres : 19/.test(document.getElementById('s-doc').textContent));
-  assert.match(await p.textContent('#s-doc'), /Lettres : 19\s+Mots : 5\s+Lignes : 2/);
+  assert.match(await p.textContent('#s-doc'), /Caractères : 24\s+Lettres : 19\s+Mots : 5\s+Lignes : 2/);
   await p.click('#src'); await p.keyboard.press('Control+Home'); await p.keyboard.press('ArrowDown');
   for (let i = 0; i < 3; i++) await p.keyboard.press('ArrowRight');
   await p.waitForFunction(() => /Ln : 2\s+Col : 4\s+Pos : 21/.test(document.getElementById('s-pos').textContent));
@@ -299,6 +300,63 @@ test('barre d\'état : lettres, mots, lignes, position du curseur et sélection'
   await p.waitForFunction(() => /^Rendu/.test(document.getElementById('s-pos').textContent) && /Sél : (?!0$)\d+/.test(document.getElementById('s-sel').textContent));
   await p.click('#src'); await p.keyboard.type('é');                            // la saisie met les statistiques à jour
   await p.waitForFunction(() => /Lettres : \d+/.test(document.getElementById('s-doc').textContent));
+  await setMd(p, 'A 😀\n!');
+  await p.waitForFunction(() => /Caractères : 5\s+Lettres : 1/.test(document.getElementById('s-doc').textContent));
+}));
+
+test('thème : système, clair et sombre pour les volets, les barres et la source colorée', () => withPage(async (p) => {
+  await p.emulateMedia({ colorScheme: 'dark' });
+  const colors = () => p.evaluate(() => ['#left','#right','header','#sb','#hl .np-head'].map(selector=>{
+    const style = getComputedStyle(document.querySelector(selector));
+    return selector.startsWith('#hl') ? style.color : style.backgroundColor;
+  }));
+  await p.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+  const dark = await colors();
+  await p.click('#theme');
+  assert.equal(await p.getAttribute('html', 'data-theme'), 'light');
+  (await colors()).forEach((color, i) => assert.notEqual(color, dark[i]));
+  await p.reload();
+  assert.equal(await p.getAttribute('html', 'data-theme'), 'light');
+  await p.click('#theme');
+  assert.deepEqual(await colors(), dark);
+  await p.click('#theme');
+  await p.emulateMedia({ colorScheme: 'light' });
+  await p.waitForFunction(() => document.documentElement.dataset.theme === 'light');
+}));
+
+test('image HTML : aperçu, insertion en HTML et modification depuis le rendu', () => withPage(async (p) => {
+  const pixel = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  await setMd(p, '');
+  await p.click('#src');
+  await p.click('[data-a=imgHtml]');
+  await p.fill('#image-src', pixel);
+  await p.fill('#image-alt', 'Un pixel');
+  await p.fill('#image-width', '60');
+  await p.fill('#image-height', '40');
+  await p.selectOption('#image-presets', { label: 'Cadre noir et coins arrondis' });
+  await p.waitForFunction(() => document.querySelector('#image-preview img')?.naturalWidth === 1);
+  assert.match(await p.getAttribute('#image-preview img', 'style'), /border-radius: 10px/);
+  await p.click('#image-editor [data-apply]');
+  assert.match(await getMd(p), /^<img.*alt="Un pixel".*width="60".*height="40"/);
+  await p.click('#pre img[data-image-html]');
+  await p.click('[data-a=imgHtml]');
+  assert.equal(await p.inputValue('#image-width'), '60');
+  await p.fill('#image-width', '70');
+  await p.click('#image-editor [data-apply]');
+  assert.match(await getMd(p), /width="70"/);
+  await synced(p);
+}));
+
+test('Mermaid : rendu hors ligne et édition du code depuis le crayon', () => withPage(async (p) => {
+  await setMd(p, '```mermaid\nflowchart LR\n  A[Entrée] --> B[Sortie]\n```');
+  await p.waitForFunction(() => document.querySelector('#pre .mermaid-block img')?.naturalWidth > 0);
+  await p.click('#pre .mermaid-edit');
+  assert.match(await p.inputValue('#diagram-code'), /B\[Sortie\]/);
+  await p.fill('#diagram-code', 'flowchart LR\n  A --> B[Terminé]');
+  await p.waitForFunction(() => decodeURIComponent(document.querySelector('#diagram-preview img')?.src||'').includes('Terminé'));
+  await p.click('#diagram-editor [data-apply]');
+  assert.match(await getMd(p), /B\[Terminé\]/);
+  await synced(p);
 }));
 
 test('un message dans la barre d\'état ne déplace plus aucun bouton ni la mise en page', () => withPage(async (p) => {

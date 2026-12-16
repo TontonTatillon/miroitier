@@ -26,10 +26,29 @@ function cleanHtml(h){
     if(n.startsWith('on')||((n=='href'||n=='src'||n=='xlink:href'||n=='action'||n=='formaction')&&BADURL.test(a.value)))e.removeAttribute(a.name)}});
   return t.innerHTML;
 }
+function htmlImage(source){
+  const parsed=document.createElement('template');
+  parsed.innerHTML=source;
+  const img=parsed.content.firstElementChild;
+  if(img?.nodeName!=='IMG')return null;
+  for(const a of [...img.attributes]){
+    const url=a.value.replace(/[\u0000-\u0020]/g,'');
+    if(!ATTOK.has(a.name)||a.name==='href'||(a.name==='src'&&BADURL.test(url)))img.removeAttribute(a.name);
+  }
+  img.dataset.imageHtml=source;
+  return img;
+}
 const LP='\\((?:&lt;(.*?)&gt;|([^)\\s]*))(?:\\s+"([^"]*)")?\\)';
-function inl(s){
+const PROTECTED_INLINE=/(`+)([\s\S]*?[^`])\1(?!`)|<!--[\s\S]*?-->|(?<!\\)(?:\\\\)*<img(?=[\s/>])(?:[^<>"']|"[^"]*"|'[^']*')*>/gi;
+function inl(s,paragraph=false){
   const k=[],hold=h=>'\u0000'+(k.push(h)-1)+'\u0000';
-  s=s.replace(/(`+)([\s\S]*?[^`])\1(?!`)/g,(_,b,c)=>hold('<code>'+esc(c.replace(/^ (.*) $/,'$1'))+'</code>'));
+  s=s.replace(PROTECTED_INLINE,(source,fence,code)=>{
+    if(fence){const text=paragraph?code.replace(/\s*\n\s*/g,' '):code;return hold('<code>'+esc(text.replace(/^ (.*) $/,'$1'))+'</code>')}
+    if(source.startsWith('<!--'))return hold(source);
+    const start=source.indexOf('<'),img=htmlImage(source.slice(start));
+    return img?source.slice(0,start)+hold(img.outerHTML):source;
+  });
+  if(paragraph)s=s.replace(/( {2,}|\\)\n/g,'\u0002').replace(/\s*\n\s*/g,' ').trim();
   s=s.replace(/\$\$([^$]+?)\$\$|(?<![\\$])\$(?![\s$])([^$\n]*?[^\s$\\])\$(?!\d)/g,(m,a,b)=>{
     const t=(a!=null?a:b).trim(),d=a!=null;
     return hold('<span class="math'+(d?' block':'')+'" data-tex="'+eatt(t)+'" contenteditable="false">'+(d?'$$':'$')+esc(t)+(d?'$$':'$')+'</span>')});
@@ -78,6 +97,15 @@ function listHtml(items){
   while(st.length) h+='</li></'+(st.pop().o?'ol':'ul')+'>';
   return h;
 }
+function mermaidBlock(code){
+  const edit='<button type="button" class="mermaid-edit" title="Modifier le diagramme Mermaid" aria-label="Modifier le diagramme Mermaid"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.5-1L20 7.5 16.5 4 5 15.5 4 20Zm10-13 3.5 3.5"/></svg></button>';
+  return '<figure class="mermaid-block" contenteditable="false" data-mermaid="'+eatt(code)+'">'+edit+'<div class="diagram-preview"><pre><code>'+esc(code)+'</code></pre></div></figure>';
+}
+function mermaidMarkdown(code){
+  const longest=Math.max(2,...(code.match(/`{3,}/g)||[]).map(run=>run.length));
+  const fence='`'.repeat(longest+1);
+  return fence+'mermaid\n'+code+'\n'+fence;
+}
 function md2html(src,sub){
   let L=src.replace(/\r/g,'').split('\n');
   if(!sub){REFS={};FN={order:[],defs:{}};let f=null,cur=null;
@@ -96,7 +124,8 @@ function md2html(src,sub){
     if(m=l.match(/^\s{0,3}(`{3,}|~{3,})\s*([^`\s]*)[^`]*$/)){
       const f=m[1],lang=m[2],c=[],end=new RegExp('^\\s{0,3}'+f[0]+'{'+f.length+',}\\s*$');
       i++;while(i<L.length&&!end.test(L[i]))c.push(L[i++]);i++;
-      out.push('<pre><code'+(lang?' class="language-'+esc(lang)+'"':'')+'>'+esc(c.join('\n'))+'</code></pre>');continue}
+      const code=c.join('\n');
+      out.push(lang.toLowerCase()==='mermaid'?mermaidBlock(code):'<pre><code'+(lang?' class="language-'+eatt(lang)+'"':'')+'>'+esc(code)+'</code></pre>');continue}
     if(m=l.match(/^\s{0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/)){out.push('<h'+m[1].length+'>'+inl(m[2])+'</h'+m[1].length+'>');i++;continue}
     if(HR.test(l)){out.push('<hr>');i++;continue}
     if(m=l.match(/^\s{0,3}\$\$([\s\S]*)$/)){
@@ -152,8 +181,8 @@ function md2html(src,sub){
       if(p.length&&isBlock(L[i]))break;
       p.push(L[i++]);
     }
-    const t=p.join('\n').replace(/( {2,}|\\)\n/g,'\u0002').replace(/\s*\n\s*/g,' ').trim();
-    out.push(h?'<h'+h+'>'+inl(t)+'</h'+h+'>':'<p>'+inl(t)+'</p>');
+    const t=inl(p.join('\n'),true);
+    out.push(h?'<h'+h+'>'+t+'</h'+h+'>':'<p>'+t+'</p>');
   }
   if(!sub){
     const ids=[...FN.order,...Object.keys(FN.defs).filter(k=>!FN.order.includes(k))];
@@ -188,7 +217,8 @@ function inlMd(n){
       if(!n.textContent.trim()&&!n.querySelector('img'))return '';
       if(n.textContent==u&&/^(https?:|mailto:)/.test(u)&&!t)return '<'+u+'>';
       return '['+c()+']('+(/[\s()]/.test(u)?'<'+u+'>':u)+(t?' "'+t.replace(/"/g,"'")+'"':'')+')'}
-    case 'IMG':{const t=n.getAttribute('title'),u=n.getAttribute('src')||'';return '!['+(n.alt||'').replace(/]/g,'')+']('+(/[\s()]/.test(u)?'<'+u+'>':u)+(t?' "'+t.replace(/"/g,"'")+'"':'')+')'}
+    case 'IMG':{if(n.hasAttribute('data-image-html'))return n.dataset.imageHtml;
+      const t=n.getAttribute('title'),u=n.getAttribute('src')||'';return '!['+(n.alt||'').replace(/]/g,'')+']('+(/[\s()]/.test(u)?'<'+u+'>':u)+(t?' "'+t.replace(/"/g,"'")+'"':'')+')'}
     case 'SPAN':
       if(n.classList.contains('math')){const d=n.classList.contains('block')?'$$':'$';return d+n.dataset.tex+d}
       return n.hasAttribute('class')?rawTag(n,c()):c();
@@ -251,6 +281,7 @@ function blocks(p){
       const s=pt(n).replace(/\u00a0/g,' ').replace(/\n$/,''),run=Math.max(2,...(s.match(/`+/g)||[]).map(x=>x.length)),f='`'.repeat(run+1);
       const cd=n.querySelector('code'),lg=cd&&cd.className.match(/language-([\w+#.-]+)/);
       out.push(f+(lg?lg[1]:'')+'\n'+s+'\n'+f);}
+    else if(n.matches('figure.mermaid-block[data-mermaid]'))out.push(mermaidMarkdown(n.dataset.mermaid));
     else if(n.classList&&n.classList.contains('rawhtml'))out.push(n.dataset.raw);
     else if(n.classList&&n.classList.contains('math'))out.push('$$\n'+n.dataset.tex+'\n$$');
     else if(t=='SECTION'&&n.classList.contains('footnotes')){const seen=new Set();out.push([...n.querySelectorAll('li')].filter(li=>li.textContent.trim()).map((li,k)=>{let id=li.dataset.fn||'n'+(k+1);while(seen.has(id))id+='b';seen.add(id);return '[^'+id+']: '+fl(inlAll(li)).trim()}).join('\n\n'))}
@@ -279,6 +310,11 @@ function wordHtml(root){
   const b=root.cloneNode(true);
   b.querySelectorAll('input[type=checkbox]').forEach(i=>i.replaceWith(i.checked?'\u2611':'\u2610'));
   b.querySelectorAll('.math').forEach(m=>{const e=document.createElement(m.nodeName=='DIV'?'p':'i');e.textContent=m.dataset.tex;m.replaceWith(e)});
+  b.querySelectorAll('figure.mermaid-block[data-mermaid]').forEach(m=>{
+    const diagram=m.querySelector('img');
+    if(diagram)m.replaceWith(diagram);
+    else{const e=document.createElement('pre');e.textContent=m.dataset.mermaid;m.replaceWith(e)}
+  });
   b.querySelectorAll('.rawhtml').forEach(r=>r.replaceWith(...r.childNodes));
   b.querySelectorAll('table').forEach(t=>{t.setAttribute('border','1');t.setAttribute('cellspacing','0');t.setAttribute('cellpadding','5')});
   b.querySelectorAll('td,th').forEach(c=>{if(c.style.textAlign)c.setAttribute('align',c.style.textAlign)});
@@ -304,7 +340,7 @@ function outline(root){
     if(t=='BR')return ' ';
     if(n.classList.contains('math'))return '$'+n.dataset.tex+'$';
     if(t=='A')return '['+kids(n)+']('+n.getAttribute('href')+')';
-    if(t=='IMG')return '!['+(n.alt||'')+']('+n.getAttribute('src')+')';
+    if(t=='IMG')return n.hasAttribute('data-image-html')?n.dataset.imageHtml:'!['+(n.alt||'')+']('+n.getAttribute('src')+')';
     if(t=='CODE'){const tx=x=>x.nodeType==3?x.nodeValue:x.nodeName=='BR'?' ':[...x.childNodes].map(tx).join('');return '`'+tx(n)+'`'}
     if(t=='SUP'&&n.classList.contains('fnref'))return defined.has(n.dataset.fn)?'^sup^'+n.dataset.fn+'^sup^':'[^'+n.dataset.fn+']';
     const m=MK[t];return m?m+kids(n)+m:kids(n);
@@ -340,6 +376,7 @@ function outline(root){
       else if(t=='HR')out.push(q+'hr');
       else if(t=='TABLE')out.push(q+'table:'+[...n.rows].map(r=>[...r.cells].map(c=>norm(kids(c))).join('|')).join('//'));
       else if(n.classList.contains('math'))out.push(q+'math:'+n.dataset.tex);
+      else if(n.matches('figure.mermaid-block[data-mermaid]'))out.push(q+'mermaid:'+n.dataset.mermaid);
       else if(n.classList.contains('rawhtml'))out.push(q+'raw:'+n.dataset.raw);
       else if(t=='DL'){
         const ks=[...n.children].map(c=>({t:c.nodeName=='DT'?'dt':'dd',x:norm(kids(c.nodeName=='DT'||c.nodeName=='DD'?c:{childNodes:[c]}))})).filter(c=>c.x);

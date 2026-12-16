@@ -5,6 +5,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Miroitier — éditeur Markdown bidirectionnel</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,{{FAVICON}}">
+<script>
+const THEME_KEY='editeur-md-theme';
+const SYSTEM_DARK=matchMedia('(prefers-color-scheme: dark)');
+const THEMES=['system','light','dark'];
+let theme='system';
+try{const saved=localStorage.getItem(THEME_KEY);if(THEMES.includes(saved))theme=saved}catch(e){}
+function applyTheme(){document.documentElement.dataset.theme=theme==='system'?(SYSTEM_DARK.matches?'dark':'light'):theme}
+applyTheme();
+</script>
 <meta name="claude:search" content="Éditeur Markdown en deux volets : la source Markdown à gauche, l'aperçu mis en forme à droite. Les deux côtés sont modifiables et restent synchronisés. Barre d'outils à icônes, édition de tableaux, ouverture et enregistrement de fichiers .md. Sobre, clair ou sombre, proche d'un éditeur WYSIWYG.">
 <style>
 /*{{STYLES}}*/
@@ -37,7 +47,7 @@
 </div></div>
 <footer id="sb">
   <span id="msg" role="status" aria-live="polite"></span>
-  <span class="seg" id="s-doc" style="min-width:27ch"></span>
+  <span class="seg" id="s-doc"></span>
   <span class="seg" id="s-pos" style="min-width:27ch"></span>
   <span class="seg" id="s-sel" style="min-width:9ch"></span>
 </footer>
@@ -47,8 +57,42 @@
   <label><span id="l2"></span><input id="d2" autocomplete="off"></label>
   <div class="btns"><button id="dok">OK</button><button id="dcancel">Annuler</button><button id="drm">Retirer le lien</button></div>
 </div></div>
+<div id="image-editor" class="editor-modal" hidden role="dialog" aria-modal="true" aria-labelledby="image-title"><div class="box">
+  <h3 id="image-title">Image HTML</h3>
+  <div class="editor-grid">
+    <div>
+      <label>Adresse de l’image<input id="image-src" autocomplete="off" placeholder="images/photo.jpg" required></label>
+      <label>Texte alternatif<input id="image-alt"></label>
+      <div class="image-dimensions">
+        <label>Largeur (px)<input id="image-width" type="number" min="1" step="1" inputmode="numeric"></label>
+        <label>Hauteur (px)<input id="image-height" type="number" min="1" step="1" inputmode="numeric"></label>
+      </div>
+      <label>Exemples de styles<select id="image-presets"><option value="">Sélectionner un exemple…</option></select></label>
+      <label>Style CSS<textarea id="image-style" rows="3" spellcheck="false" placeholder="border-radius: 10px;"></textarea></label>
+    </div>
+    <div class="editor-preview" role="region" aria-label="Aperçu de l’image" id="image-preview"></div>
+  </div>
+  <div class="btns"><button type="button" data-cancel>Annuler</button><button type="button" data-apply>Appliquer</button></div>
+</div></div>
+<div id="diagram-editor" class="editor-modal" hidden role="dialog" aria-modal="true" aria-labelledby="diagram-title"><div class="box">
+  <h3 id="diagram-title">Modifier le diagramme Mermaid</h3>
+  <div class="editor-grid">
+    <label>Code Mermaid<textarea id="diagram-code" rows="10" spellcheck="false"></textarea></label>
+    <div class="editor-preview diagram-preview" role="region" aria-label="Aperçu du diagramme" id="diagram-preview"></div>
+  </div>
+  <div class="btns"><button type="button" data-cancel>Annuler</button><button type="button" data-apply>Appliquer</button></div>
+</div></div>
+<script>
+function loadMermaid(){
+/*{{MERMAID}}*/
+  return bundledMermaid.default;
+}
+</script>
 <script>
 /*{{SCRIPT}}*/
+</script>
+<script type="text/plain" id="third-party-notices">
+{{THIRD_PARTY_NOTICES}}
 </script>
 </body>
 </html>

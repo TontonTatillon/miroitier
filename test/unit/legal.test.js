@@ -23,9 +23,9 @@ test('aucun champ [...] du modèle ne subsiste', () => {
   for (const f of LEGAL) for (const p of placeholders) assert.ok(!read(f).includes(p), `${f} contient encore ${p}`);
 });
 
-test('aucun composant absent du projet n\'est mentionné (Vditor, KaTeX, Mermaid, Pandoc, CodeMirror…)', () => {
+test('aucun composant absent du projet n\'est mentionné (Vditor, Pandoc, CodeMirror…)', () => {
   const files = [...LEGAL, 'package.json', 'src/index.html', 'src/app.js', 'src/markdown.js', 'src/highlight.js', 'docs/PUBLIER-SUR-GITHUB.md'];
-  for (const f of files) assert.doesNotMatch(read(f), /vditor|katex|mermaid|pandoc|codemirror|\.wasm/i, f);
+  for (const f of files) assert.doesNotMatch(read(f), /vditor|pandoc|codemirror|\.wasm/i, f);
 });
 
 test('identité du projet cohérente : auteur, titulaire, dépôt, année, licence npm', () => {
@@ -62,6 +62,8 @@ test('composants tiers : chaque ligne du tableau a son texte de licence complet,
   for (const name of ['MathJax', 'Lucide', 'Notepad++']) assert.ok(t.includes(`| ${name}`) || t.includes(`## ${name}`), name);
   assert.match(t, /## MathJax — Apache License 2\.0[\s\S]*Apache License\s+Version 2\.0, January 2004[\s\S]*END OF TERMS AND CONDITIONS/);
   assert.match(t, /## Lucide — ISC License[\s\S]*Permission to use, copy, modify, and\/or distribute this software/);
+  assert.ok(t.includes('| Mermaid '+JSON.parse(read('package.json')).devDependencies.mermaid+' |'));
+  assert.match(t, /### `mermaid [\d.]+`[\s\S]*Copyright \(c\) 2014 - 2022 Knut Sveidqvist/);
   const notepadLicense = t.replace(/\r\n/g, '\n').match(/^## Notepad\+\+ — GNU General Public License v3\.0 or later\n[\s\S]*?^```\n([\s\S]*?)^```$/m);
   assert.ok(notepadLicense, 'la section Notepad++ doit inclure le texte de la GPL');
   assert.equal(notepadLicense[1], read('LICENSE.md'), 'le texte de la GPL doit être intégral et inchangé');
@@ -115,5 +117,5 @@ test('les CGU et les Terms prévoient l\'exception MathJax (chargement automatiq
 });
 
 test('chaque fichier source porte l\'identifiant SPDX de la licence', () => {
-  for (const f of ['src/markdown.js', 'src/highlight.js', 'src/app.js', 'src/styles.css', 'src/index.html', 'build.mjs']) assert.match(read(f), /SPDX-License-Identifier: GPL-3\.0-or-later/, f);
+  for (const f of ['src/markdown.js', 'src/highlight.js', 'src/diagrams.js', 'src/app.js', 'src/editors.js', 'src/favicon.svg', 'src/styles.css', 'src/index.html', 'build.mjs']) assert.match(read(f), /SPDX-License-Identifier: GPL-3\.0-or-later/, f);
 });
