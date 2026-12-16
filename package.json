@@ -1,6 +1,6 @@
 {
   "name": "miroitier",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Miroitier : éditeur Markdown bidirectionnel autonome (un seul fichier HTML) — source à gauche, rendu modifiable à droite.",
   "author": "Adrien LANGLOIS",
