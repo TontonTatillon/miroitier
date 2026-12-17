@@ -12,7 +12,7 @@ const [mermaid]=(await build({
   bundle:true,format:'iife',globalName:'bundledMermaid',minify:true,write:false,
   charset:'ascii',legalComments:'inline',logLevel:'warning',supported:{'template-literal':false},
 })).outputFiles;
-const script=['markdown.js','highlight.js','diagrams.js','app.js','editors.js'].map(r).join('\n');
+const script=['markdown.js','highlight.js','diagrams.js','app.js','editors.js'].map(r).join('\n').replace('const DEMO={{DEMO}};',()=>`const DEMO=${JSON.stringify(r('demo.md'))};`);
 const notices=readFileSync(new URL('./legal/THIRD-PARTY-NOTICES.md',import.meta.url),'utf8');
 const html=r('index.html')
   .replace('{{FAVICON}}',()=>encodeURIComponent(r('favicon.svg')))

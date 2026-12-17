@@ -38,6 +38,12 @@ function htmlImage(source){
   img.dataset.imageHtml=source;
   return img;
 }
+function unchangedHtmlImage(img){
+  if(!img.hasAttribute('data-image-html'))return false;
+  const original=htmlImage(img.dataset.imageHtml);if(!original)return false;original.removeAttribute('data-image-html');
+  const current=img.cloneNode();current.removeAttribute('data-image-html');
+  return original.outerHTML===current.outerHTML;
+}
 const LP='\\((?:&lt;(.*?)&gt;|([^)\\s]*))(?:\\s+"([^"]*)")?\\)';
 const PROTECTED_INLINE=/(`+)([\s\S]*?[^`])\1(?!`)|<!--[\s\S]*?-->|(?<!\\)(?:\\\\)*<img(?=[\s/>])(?:[^<>"']|"[^"]*"|'[^']*')*>/gi;
 function inl(s,paragraph=false){
@@ -217,7 +223,8 @@ function inlMd(n){
       if(!n.textContent.trim()&&!n.querySelector('img'))return '';
       if(n.textContent==u&&/^(https?:|mailto:)/.test(u)&&!t)return '<'+u+'>';
       return '['+c()+']('+(/[\s()]/.test(u)?'<'+u+'>':u)+(t?' "'+t.replace(/"/g,"'")+'"':'')+')'}
-    case 'IMG':{if(n.hasAttribute('data-image-html'))return n.dataset.imageHtml;
+    case 'IMG':{if(unchangedHtmlImage(n))return n.dataset.imageHtml;
+      if(n.hasAttribute('data-image-html')){const copy=n.cloneNode();copy.removeAttribute('data-image-html');return copy.outerHTML}
       const t=n.getAttribute('title'),u=n.getAttribute('src')||'';return '!['+(n.alt||'').replace(/]/g,'')+']('+(/[\s()]/.test(u)?'<'+u+'>':u)+(t?' "'+t.replace(/"/g,"'")+'"':'')+')'}
     case 'SPAN':
       if(n.classList.contains('math')){const d=n.classList.contains('block')?'$$':'$';return d+n.dataset.tex+d}
@@ -340,7 +347,7 @@ function outline(root){
     if(t=='BR')return ' ';
     if(n.classList.contains('math'))return '$'+n.dataset.tex+'$';
     if(t=='A')return '['+kids(n)+']('+n.getAttribute('href')+')';
-    if(t=='IMG')return n.hasAttribute('data-image-html')?n.dataset.imageHtml:'!['+(n.alt||'')+']('+n.getAttribute('src')+')';
+    if(t=='IMG')return unchangedHtmlImage(n)?n.dataset.imageHtml:n.hasAttribute('data-image-html')?(()=>{const c=n.cloneNode();c.removeAttribute('data-image-html');return c.outerHTML})():'!['+(n.alt||'')+']('+n.getAttribute('src')+')';
     if(t=='CODE'){const tx=x=>x.nodeType==3?x.nodeValue:x.nodeName=='BR'?' ':[...x.childNodes].map(tx).join('');return '`'+tx(n)+'`'}
     if(t=='SUP'&&n.classList.contains('fnref'))return defined.has(n.dataset.fn)?'^sup^'+n.dataset.fn+'^sup^':'[^'+n.dataset.fn+']';
     const m=MK[t];return m?m+kids(n)+m:kids(n);

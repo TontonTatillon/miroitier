@@ -4,38 +4,16 @@
 const $=id=>document.getElementById(id), src=$('src'), hl=$('hl'), pre=$('pre'), right=$('right'), left=$('left');
 const pre2md=()=>html2md(pre);
 const KEY='editeur-md-v2';
-const DEMO=`# Miroitier — éditeur Markdown bidirectionnel
-
-Tapez à gauche, ou **modifiez à droite** : l'autre côté suit. Essayez *l'italique*, ~~le barré~~, le \`code\`, un [lien](https://example.com "Titre du lien") ou une adresse brute : https://example.com.
-
-Titre de niveau 2
------------------
-
-- [x] Cases à cocher
-- [ ] Listes imbriquées :
-    1. Première étape
-    2. Deuxième étape
-
-> Une citation
-> > et une citation imbriquée
-
-\`\`\`js
-console.log("bloc de code avec langage");
-\`\`\`
-
-| Nom | Rôle | Statut |
-| :-- | :-: | --: |
-| Gauche | Source | OK |
-| Droite | Aperçu | OK |
-
-Cliquez dans le tableau : une barre d'édition apparaît ; Tab passe à la cellule suivante.
-
----
-`;
+const TABS_KEY='miroitier-documents-v1';
+const DEMO={{DEMO}};
 let tm;
 /* ============ Barre d'état ============ */
-const msg=$('msg'),sDoc=$('s-doc'),sPos=$('s-pos'),sSel=$('s-sel');
+const msg=$('msg'),sDoc=$('s-doc'),sPos=$('s-pos'),sSel=$('s-sel'),sFile=$('s-file');
 let base='Prêt',msgT,stT,raf=0;
+let documents=[],currentDocument='';
+function persistDocuments(){try{localStorage.setItem(TABS_KEY,JSON.stringify({current:currentDocument,documents}))}catch(e){}}
+function updateFileStatus(){const d=documents.find(x=>x.id===currentDocument);sFile.textContent=d?'['+d.name+'] · Enregistré dans ce navigateur':'';sFile.title=d?d.name:''}
+function saveCurrentDocument(){const d=documents.find(x=>x.id===currentDocument);if(d){d.content=src.value;persistDocuments();updateFileStatus()}}
 function say(t){clearTimeout(msgT);msg.textContent=t;msg.title=t;msg.classList.add('hl');msgT=setTimeout(()=>{msg.classList.remove('hl');msg.textContent=base;msg.title=''},7000)}
 function flash(b,ok=true){   /* coche verte (ou croix rouge) superposée au bouton pendant 1,5 s */
   clearTimeout(b._ft);const old=b.querySelector('.fb');if(old)old.remove();
@@ -66,7 +44,7 @@ function updateStatus(){
   if(!raf)raf=requestAnimationFrame(()=>{raf=0;posStats()});
   clearTimeout(stT);stT=setTimeout(docStats,120);
 }
-function saved(){try{localStorage.setItem(KEY,src.value)}catch(e){}base='Enregistré dans ce navigateur';if(!msg.classList.contains('hl'))msg.textContent=base}
+function saved(){try{localStorage.setItem(KEY,src.value)}catch(e){}saveCurrentDocument();base='Enregistré dans ce navigateur';if(!msg.classList.contains('hl'))msg.textContent=base}
 function paintHl(){hl.innerHTML=hlMd(src.value);hl.scrollTop=src.scrollTop}
 function checkMono(){   /* le gras/italique de la couche colorée ne doit pas décaler le curseur : on vérifie que la police a la même largeur de glyphes */
   const t=document.createElement('span');
@@ -79,7 +57,7 @@ function checkMono(){   /* le gras/italique de la couche colorée ne doit pas d�
 function later(){paintHl();updateStatus();clearTimeout(tm);tm=setTimeout(saved,300)}
 let H=[],hi=0,last='',ht,dirtyPre=false,mj=null,tt;
 const isTyping=e=>!!(e&&e.inputType&&/^(insertText|insertCompositionText|deleteContent|deleteWord)/.test(e.inputType));
-function render(){pre.innerHTML=md2html(src.value);dirtyPre=false;typeset();renderDiagrams(pre)}
+function render(){pre.innerHTML=md2html(src.value);dirtyPre=false;pre.querySelectorAll('img').forEach(img=>img.addEventListener('load',()=>requestAnimationFrame(()=>sync(lastSync,lastSync===src?right:src)),{once:true}));typeset();renderDiagrams(pre)}
 function typeset(){
   if(!pre.querySelector('.math'))return;
   clearTimeout(tt);tt=setTimeout(()=>{
@@ -126,16 +104,28 @@ pre.addEventListener('click',e=>{
   const f=e.target.closest('sup.fnref');
   if(f){const li=[...pre.querySelectorAll('.footnotes li')].find(x=>x.dataset.fn==f.dataset.fn);if(li)li.scrollIntoView({block:'center'});return}
   const a=e.target.closest('a');if(a&&(e.ctrlKey||e.metaKey))window.open(a.href,'_blank','noopener')});
-function load(t,keep){src.value=t;render();paintHl();saved();if(keep)track(t,false);else{H=[{md:t,c:caret()}];hi=0;last=t}}
-let init;try{init=localStorage.getItem(KEY)}catch(e){}
-load(init!=null?init:DEMO);
+function load(t,keep){src.value=t;render();paintHl();if(keep)track(t,false);else{H=[{md:t,c:caret()}];hi=0;last=t}saved()}
+let initialTabs;try{initialTabs=JSON.parse(localStorage.getItem(TABS_KEY)||'null')}catch(e){}
+if(initialTabs&&Array.isArray(initialTabs.documents)&&initialTabs.documents.length){documents=initialTabs.documents.filter(x=>x&&x.id&&typeof x.content==='string'&&typeof x.name==='string');currentDocument=documents.some(x=>x.id===initialTabs.current)?initialTabs.current:documents[0]?.id}
+if(!documents.length){let init;try{init=localStorage.getItem(KEY)}catch(e){}documents=[{id:'doc-'+Date.now(),name:'Sans titre.md',content:init!=null?init:DEMO}];currentDocument=documents[0].id}
+const firstDocument=documents.find(x=>x.id===currentDocument);load(firstDocument?.content||'',false);updateFileStatus();
 
-/* Défilement synchronisé (proportionnel) */
-let lock=null,lt;
+/* Défilement synchronisé avec des repères d’images : les images hautes correspondent à leur ligne source. */
+let lock=null,lt,lastSync=src;
+function scrollAnchors(){
+  const source=src.value,starts=[0],re=/(?:!\[[^\]]*\]\([^\n)]*\)|<img\b[^>]*>)/gi;let m;
+  const yAt=offset=>{const walker=document.createTreeWalker(hl,NodeFilter.SHOW_TEXT);let node,seen=0;while(node=walker.nextNode()){if(seen+node.length>=offset){const range=document.createRange();range.setStart(node,offset-seen);range.collapse(true);return Math.max(0,range.getBoundingClientRect().top-hl.getBoundingClientRect().top+hl.scrollTop)}seen+=node.length}return Math.max(0,hl.scrollHeight-hl.clientHeight)};
+  while((m=re.exec(source)))starts.push(yAt(m.index));
+  const targets=[...pre.querySelectorAll('img')].map(img=>Math.max(0,img.getBoundingClientRect().top-pre.getBoundingClientRect().top+right.scrollTop));
+  const pairs=[[0,0]];for(let i=0;i<Math.min(starts.length-1,targets.length);i++)pairs.push([starts[i+1],targets[i]]);
+  pairs.push([Math.max(0,src.scrollHeight-src.clientHeight),Math.max(0,right.scrollHeight-right.clientHeight)]);
+  return pairs.sort((a,b)=>a[0]-b[0]);
+}
+function mapScroll(value,pairs,reverse=false){const ax=p=>p[reverse?1:0],by=p=>p[reverse?0:1];let i=1;while(i<pairs.length&&value>ax(pairs[i]))i++;const a=pairs[Math.max(0,i-1)],b=pairs[Math.min(i,pairs.length-1)],d=ax(b)-ax(a);return d?by(a)+(value-ax(a))*(by(b)-by(a))/d:by(a)}
 function sync(a,b){
+  lastSync=a;
   if(lock&&lock!==a)return;lock=a;
-  const r=a.scrollTop/Math.max(1,a.scrollHeight-a.clientHeight);
-  b.scrollTop=r*(b.scrollHeight-b.clientHeight);
+  const anchors=scrollAnchors();b.scrollTop=a===src?mapScroll(a.scrollTop,anchors):mapScroll(a.scrollTop,anchors,true);
   clearTimeout(lt);lt=setTimeout(()=>lock=null,120);
 }
 src.addEventListener('scroll',()=>{hl.scrollTop=src.scrollTop;hl.scrollLeft=src.scrollLeft});
@@ -161,7 +151,8 @@ const IC={
  hr:S('<path d="M3 12h18"/>'),
   info:S('<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01" stroke-width="3"/>'),
   swap:S('<path d="M7 7h13M16 3l4 4-4 4M17 17H4M8 13l-4 4 4 4"/>'),
-  word:S('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>'+T(7.5,18,8.5,'W')),
+ word:S('<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/><path d="M12 14h5m-5 3h5"/>'),
+ docs:S('<path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M8 8h8M8 12h8M8 16h5"/>'),
  open:S('<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>'),
  save:S('<path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M8 3v5h8V3"/><path d="M7 21v-8h10v8"/>'),
  copy:S('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>'),
@@ -174,7 +165,7 @@ const BTN=[['undo','Annuler (Ctrl+Z)',IC.undo],['redo','Refaire (Ctrl+Y)',IC.red
  ['q','Citation',IC.q],['pre','Bloc de code',IC.pre],'|',['a','Lien (Ctrl+K)',IC.a],['img','Image',IC.img],['imgHtml','Image HTML (dimensions et style)',IC.imgHtml],['tbl','Tableau',IC.tbl],['hr','Ligne horizontale',IC.hr]];
 const add=(box,b,k)=>b=='|'?box.insertAdjacentHTML('beforeend','<i class="sep"></i>'):box.insertAdjacentHTML('beforeend','<button '+k+'="'+b[0]+'" title="'+b[1]+'" aria-label="'+b[1]+'">'+b[2]+'</button>');
 BTN.forEach(b=>add($('tb'),b,'data-a'));
-[['info','À propos de Miroitier : licence, CGU, composants tiers',IC.info],['theme','Changer le thème',IC.system],['swap','Permuter les volets (source / rendu)',IC.swap],['word','Copier le rendu pour Word (titres compris)',IC.word],['open','Ouvrir un fichier Markdown',IC.open],['save','Enregistrer en .md',IC.save],['copy','Copier le Markdown',IC.copy]].forEach(b=>add($('fb'),b,'id'));
+[['info','À propos de Miroitier : licence, CGU, composants tiers',IC.info],['theme','Changer le thème',IC.system],['swap','Permuter les volets (source / rendu)',IC.swap],['open','Ouvrir un fichier Markdown',IC.open],['docs','Documents ouverts',IC.docs],['save','Enregistrer en .md',IC.save],['copy','Copier le Markdown',IC.copy],['word','Copier le rendu pour Word (titres compris)',IC.word]].forEach(b=>add($('fb'),b,'id'));
 const themeLabel={system:'Système',light:'Clair',dark:'Sombre'};
 const nextTheme=()=>THEMES[(THEMES.indexOf(theme)+1)%THEMES.length];
 function showTheme(){
@@ -404,12 +395,31 @@ document.addEventListener('keydown',e=>{if(e.key=='Escape'&&!about.hidden){e.pre
 
 /* Fichiers */
 $('open').onclick=()=>$('file').click();
-$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{load(String(r.result),true);updateStatus();flash($('open'));say('Fichier ouvert : '+f.name)};r.readAsText(f);e.target.value=''};
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{saveCurrentDocument();const id='doc-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);documents.push({id,name:f.name,content:String(r.result)});currentDocument=id;load(String(r.result),false);persistDocuments();renderDocumentPanel();updateFileStatus();updateStatus();flash($('open'));say('Fichier ouvert : '+f.name)};r.readAsText(f);e.target.value=''};
 $('save').onclick=async()=>{
+  const filename=documents.find(d=>d.id===currentDocument)?.name||'document.md';
   let d=null;try{d=window.claude?await window.claude.use('downloads'):null}catch(e){}
-  if(d){try{await d.save({filename:'document.md',data:src.value});flash($('save'));say('Fichier enregistré')}catch(e){if(!e||e.code!='declined'){flash($('save'),false);say('Enregistrement impossible ici')}}return}
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([src.value],{type:'text/markdown'}));a.download='document.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);flash($('save'));say('Téléchargement de document.md lancé')};
+  if(d){try{await d.save({filename,data:src.value});flash($('save'));say('Fichier enregistré')}catch(e){if(!e||e.code!='declined'){flash($('save'),false);say('Enregistrement impossible ici')}}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([src.value],{type:'text/markdown'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);flash($('save'));say('Téléchargement de '+filename+' lancé')};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(src.value)}catch(e){const s=src.selectionStart,t=src.selectionEnd;src.select();document.execCommand('copy');src.setSelectionRange(s,t)}flash($('copy'));say('Markdown copié dans le presse-papiers')};
+
+/* Documents persistants dans le navigateur */
+const docsPanel=$('docs-panel'),docsButton=$('docs');
+function makeDocument(name,content){saveCurrentDocument();const id='doc-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);documents.push({id,name,content});currentDocument=id;load(content,false);persistDocuments();renderDocumentPanel();updateFileStatus();updateStatus();docsPanel.hidden=true}
+function renderDocumentPanel(){
+  docsPanel.replaceChildren();
+  const actions=document.createElement('div');actions.className='docs-actions';
+  for(const [label,content] of [['Nouveau',''],['Démo',DEMO]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>makeDocument(label==='Démo'?'Recette chocolat.md':'Sans titre.md',content);actions.append(b)}
+  docsPanel.append(actions);
+  documents.forEach(doc=>{const row=document.createElement('div');row.className='doc-row'+(doc.id===currentDocument?' current':'');
+    const select=document.createElement('button');select.type='button';select.className='doc-select';select.textContent=doc.name;select.title=doc.name;select.onclick=()=>{saveCurrentDocument();currentDocument=doc.id;load(doc.content,false);persistDocuments();updateFileStatus();docsPanel.hidden=true};
+    const close=document.createElement('button');close.type='button';close.className='doc-close';close.textContent='×';close.title='Fermer '+doc.name;close.setAttribute('aria-label',close.title);close.onclick=()=>{const index=documents.indexOf(doc),wasCurrent=doc.id===currentDocument;if(wasCurrent)saveCurrentDocument();documents.splice(index,1);if(!documents.length)documents.push({id:'doc-'+Date.now(),name:'Sans titre.md',content:''});if(wasCurrent){const next=documents[Math.max(0,index-1)];currentDocument=next.id;load(next.content,false)}persistDocuments();renderDocumentPanel();updateFileStatus()};row.append(select,close);docsPanel.append(row)
+  });
+}
+docsButton.onclick=()=>{renderDocumentPanel();docsPanel.hidden=!docsPanel.hidden};
+document.addEventListener('mousedown',e=>{if(!docsPanel.hidden&&!docsPanel.contains(e.target)&&e.target!==docsButton&&!docsButton.contains(e.target))docsPanel.hidden=true});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!docsPanel.hidden){docsPanel.hidden=true;docsButton.focus()}});
+renderDocumentPanel();
 
 /* Séparateur redimensionnable */
 const dv=$('div');

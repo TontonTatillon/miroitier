@@ -6,7 +6,7 @@
 html,body{height:100%;margin:0}
 body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
 header,#tbar{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px 12px;border-bottom:1px solid var(--line)}
-header{background:var(--bg)}
+header{background:var(--bg);position:relative}
 #tbar{background:var(--code)}
 #tbar[hidden]{display:none}
 .tb{display:flex;flex-wrap:wrap;gap:3px;align-items:center}
@@ -59,7 +59,7 @@ main.swapped{flex-direction:row-reverse}
 #pre pre code{background:none;padding:0}
 #pre blockquote{margin:.9em 0;padding:.1em 1em;border-left:3px solid var(--quote);color:var(--mute)}
 #pre hr{border:0;border-top:1px solid var(--line);margin:1.5em 0}
-#pre img{max-width:100%}
+#pre img{max-width:100%;max-height:min(65vh,480px);object-fit:contain;vertical-align:middle}
 #pre table{border-collapse:collapse;margin:1em 0}
 #pre th,#pre td{border:1px solid var(--line);padding:5px 10px;min-width:4em}
 #pre th{background:var(--code)}
@@ -115,7 +115,16 @@ main.swapped{flex-direction:row-reverse}
 #msg.hl{background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--ink);box-shadow:inset 3px 0 0 var(--acc);transition:none}
 .seg{padding:6px 14px;border-left:1px solid var(--line);white-space:nowrap}
 #s-doc{min-width:42ch}
-@media (max-width:580px){#s-doc{min-width:0;white-space:normal}}
+#s-file{max-width:30vw;overflow:hidden;text-overflow:ellipsis}
+#docs-panel{position:absolute;z-index:30;right:12px;top:calc(100% - 1px);width:min(360px,calc(100vw - 24px));max-height:min(65vh,520px);overflow:auto;padding:10px;border:1px solid var(--line);border-radius:0 0 8px 8px;background:var(--pane);box-shadow:0 8px 24px #0003;color:var(--ink)}
+#docs-panel[hidden]{display:none}
+.docs-actions{display:flex;gap:6px;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.docs-actions button{flex:1;font-size:13px}
+.doc-row{display:flex;align-items:center;gap:6px;padding:3px;border-radius:5px}
+.doc-row.current{background:color-mix(in srgb,var(--acc) 13%,transparent)}
+.doc-select{flex:1;justify-content:flex-start;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-color:transparent;background:transparent}
+.doc-close{flex:0 0 30px;padding:2px;color:var(--mute)}
+@media (max-width:580px){#s-doc{min-width:0;white-space:normal}#s-file{max-width:100%;flex:1 1 100%;border-left:0;padding-top:0}}
 /* Coche (ou croix) superposée au bouton pendant 1,5 s */
 button svg.fb{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;fill:none;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 button svg.fb.ok{stroke:#1f9d55}

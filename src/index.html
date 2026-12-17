@@ -23,6 +23,7 @@ applyTheme();
 <body>
 <header>
   <div class="tb" id="tb"></div><span class="sp"></span><div class="tb" id="fb"></div>
+  <div id="docs-panel" hidden aria-label="Documents ouverts"></div>
   <input type="file" id="file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
 </header>
 <div id="tbar" class="tb" hidden aria-label="Édition du tableau"></div>
@@ -47,6 +48,7 @@ applyTheme();
 </div></div>
 <footer id="sb">
   <span id="msg" role="status" aria-live="polite"></span>
+  <span class="seg" id="s-file"></span>
   <span class="seg" id="s-doc"></span>
   <span class="seg" id="s-pos" style="min-width:27ch"></span>
   <span class="seg" id="s-sel" style="min-width:9ch"></span>

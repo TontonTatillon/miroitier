@@ -80,15 +80,16 @@ function previewImage(original){
 }
 
 let clickedImage=null;
-pre.addEventListener('click',e=>{clickedImage=e.target.closest('img[data-image-html]')});
+pre.addEventListener('click',e=>{clickedImage=e.target.closest('img')});
+pre.addEventListener('dblclick',e=>{const image=e.target.closest('img');if(image){clickedImage=image;void editHtmlImage('pre',image)}});
 pre.addEventListener('keydown',()=>{clickedImage=null});
 
-async function editHtmlImage(pane){
+async function editHtmlImage(pane,selectedImage=null){
   const editingSource=pane==='src',selection=getSelection();
   const range=selection.rangeCount&&pre.contains(selection.getRangeAt(0).commonAncestorContainer)?selection.getRangeAt(0).cloneRange():null;
-  const image=!editingSource&&clickedImage?.isConnected?clickedImage:null;
+  const image=!editingSource?(selectedImage?.isConnected?selectedImage:clickedImage?.isConnected?clickedImage:null):null;
   const target=editingSource?imageInSource(src.selectionStart,src.selectionEnd):null;
-  const original=target?.html||image?.dataset.imageHtml||'';
+  const original=target?.html||(image?(image.dataset.imageHtml||image.outerHTML):'');
   const attributes=original?htmlImage(original):null;
   for(const [name,input] of Object.entries(imageFields))input.value=attributes?.getAttribute(name)||'';
   if(!original)imageFields.alt.value=editingSource?src.value.slice(target.start,target.end):String(selection);
@@ -125,6 +126,7 @@ async function editHtmlImage(pane){
   if(range){selection.removeAllRanges();selection.addRange(range)}
   if(result==null)return;
   const replacement=htmlImage(result);
+  replacement.dataset.imageHtml=result;
   if(image)image.replaceWith(replacement);
   else if(range){range.deleteContents();range.insertNode(replacement)}
   else pre.append(replacement);
