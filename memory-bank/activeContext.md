@@ -28,7 +28,7 @@ Suivre T-001 dans [progress.md](progress.md) : vérifier le comportement de ferm
 - Pour comprendre le produit : [projectbrief.md](projectbrief.md), [productContext.md](productContext.md), [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) et [techContext.md](techContext.md).
 - Scripts et dépendances de référence : `package.json` et `package-lock.json`.
 - `archives/` est volontairement ignoré et non poussé. Un agent sur une autre machine ne disposera pas de l'archive `Modele_Projet_IA_Niveau2.zip` ni des documents utilisateurs ; le contexte nécessaire au projet est résumé dans les fichiers versionnés ci-dessus.
-- La copie locale de dépendances de test dans `test-results/` est ignorée et non garantie ailleurs. Vérifier sa disponibilité avant installation ; éviter les modifications inutiles au lockfile.
+- `test-results/` est ignoré par Git : sa copie locale de dépendances ne sera pas récupérée depuis GitHub. Sur un autre PC, exécuter `npm ci` à la racine du dépôt pour installer les dépendances verrouillées par `package-lock.json` (si elles ne sont pas déjà installées). Ne pas versionner `test-results/`.
 - Aucun secret, export de conversation ou document utilisateur ne doit être ajouté à Git.
 
 ## Question durable ouverte
