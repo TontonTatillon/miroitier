@@ -122,6 +122,17 @@ test('une image HTML multiligne garde ses attributs et sa syntaxe après une mod
   assert.ok(markdown.includes('![Simple](simple.jpg)'));
   assert.deepEqual(outline(root), outline(render(markdown)));
 });
+test('une image locale affichée avec une URL temporaire conserve son chemin Markdown d’origine', () => {
+  const image = '<img src="media/photo.jpg" alt="Photo" width="320">';
+  const root = render(`${image}\n\n![Simple](media/simple.jpg)`);
+  for (const img of root.querySelectorAll('img')) {
+    img.dataset.localAssetPath = img.getAttribute('src');
+    img.setAttribute('src', 'blob:https://example.test/temporary-image');
+  }
+  const markdown = html2md(root);
+  assert.ok(markdown.includes(image));
+  assert.ok(markdown.includes('![Simple](media/simple.jpg)'));
+});
 
 test('un bloc Mermaid conserve son code lorsque le rendu change', () => {
   const code = 'flowchart LR\n  A[Entrée] --> B[Sortie]';

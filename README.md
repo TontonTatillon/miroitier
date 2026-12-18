@@ -12,7 +12,8 @@
 
 - **Deux volets synchronisés et modifiables** : Markdown brut à gauche, rendu à droite ; une modification d'un côté est répercutée de l'autre
 - **Séparateur glissable** et **bouton de permutation** des volets (source à droite / rendu à gauche, choix mémorisé)
-- **Synchronisation du défilement** proportionnelle entre les volets
+- **Synchronisation du défilement** entre les volets, avec repères sur les images
+- **Documents multiples** conservés dans le navigateur ; confirmation avant de fermer un document modifié depuis son dernier export
 - **Source colorisée** reprenant le langage « Markdown (preinstalled) » de Notepad++ (clair et sombre)
 - **Barre d'outils à icônes** (infobulles, aucun texte dans les boutons) ; boutons grisés quand ils n'ont pas de sens à l'endroit du curseur
 - **Annuler / refaire** (`Ctrl+Z` / `Ctrl+Y`) commun aux deux volets, y compris pour les tableaux
@@ -22,7 +23,15 @@
 - **Menu « À propos »** : version, licence, CGU, composants tiers
 - **Thème** système, clair ou sombre. Le bouton de thème mémorise le choix dans le navigateur.
 - **Diagrammes Mermaid** dans les blocs de code balisés `mermaid`. Le moteur est intégré au HTML et le crayon ouvre le code du diagramme et son aperçu côte à côte.
-- **Images HTML** avec dimensions, style CSS et aperçu avant validation. Les balises `<img>` sont conservées lors des modifications du rendu.
+- **Images HTML** avec dimensions, style CSS et aperçu avant validation. Les balises `<img>` sont conservées lors des modifications du rendu ; le double-clic permet aussi d'agir sur le lien d'une image.
+- **Images locales relatives** : associer le dossier qui contient les fichiers pour les afficher dans l'aperçu. Les URL blob ne remplacent pas les chemins du Markdown.
+
+## Continuité du projet
+
+- [Instructions pour les agents IA](AGENTS.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Mémoire de reprise et avancement](memory-bank/activeContext.md) · [progression](memory-bank/progress.md)
+- [Journal des changements non publiés](CHANGELOG.md)
 
 ## Utiliser Miroitier
 
@@ -35,7 +44,7 @@ Ouvrez `dist/miroitier.html` dans un navigateur (double-clic) : rien à installe
 | Lien | `Ctrl+K` (modifier ou retirer : curseur dans le lien, puis `Ctrl+K`) |
 | Tableaux (volet de droite) | barre d'édition au clic dans un tableau ; `Tab` / `Maj+Tab` changent de cellule, `Tab` dans la dernière cellule ajoute une ligne ; `↑` / `↓` passent à la cellule du dessus / du dessous |
 | Listes (volet de droite) | `Tab` / `Maj+Tab` pour indenter ; `Entrée` dans une tâche crée une nouvelle tâche, `Entrée` sur une tâche vide quitte la liste |
-| Fichiers | ouvrir un `.md`, enregistrer en `.md`, copier le Markdown |
+| Fichiers | ouvrir et gérer plusieurs documents, associer un dossier d'images relatives, télécharger un `.md`, copier le Markdown |
 | Copier vers Word | bouton Word (tout le document) ou `Ctrl+C` sur une sélection du rendu |
 | PDF / impression | `Ctrl+P` (A4, marges 18/16 mm ; seul le rendu est imprimé ; titres jamais isolés en bas de page, blocs de code, citations, lignes de tableau et images non coupés) |
 
@@ -53,6 +62,10 @@ Titres ATX et soulignés, paragraphes, sauts de ligne forcés, emphases (gras, i
 ## Structure du projet
 
 ```
+AGENTS.md               # Instructions persistantes pour les agents IA
+CHANGELOG.md            # Changements non publiés et versions
+memory-bank/            # Contexte produit, technique et point de reprise
+README.md               # Guide de démarrage humain
 src/
   index.html            # Gabarit de la page unique
   styles.css            # Styles, thèmes clair/sombre, impression A4
@@ -75,7 +88,9 @@ legal/                  # Avis de copyright, traduction, CGU/TERMS, composants t
   CGU.md
   TERMS.md
   THIRD-PARTY-NOTICES.md
-docs/                   # Guide de publication sur GitHub
+docs/                   # Architecture et guide de publication sur GitHub
+  ARCHITECTURE.md       # Composants et flux actuels
+  PUBLIER-SUR-GITHUB.md
 LICENSE.md              # Texte intégral de la GNU GPL version 3 (anglais)
 ```
 

@@ -42,7 +42,13 @@ function unchangedHtmlImage(img){
   if(!img.hasAttribute('data-image-html'))return false;
   const original=htmlImage(img.dataset.imageHtml);if(!original)return false;original.removeAttribute('data-image-html');
   const current=img.cloneNode();current.removeAttribute('data-image-html');
+  if(current.hasAttribute('data-local-asset-path')){current.setAttribute('src',current.dataset.localAssetPath);current.removeAttribute('data-local-asset-path')}
   return original.outerHTML===current.outerHTML;
+}
+function authoredImage(img){
+  const copy=img.cloneNode();
+  if(copy.hasAttribute('data-local-asset-path')){copy.setAttribute('src',copy.dataset.localAssetPath);copy.removeAttribute('data-local-asset-path')}
+  return copy;
 }
 const LP='\\((?:&lt;(.*?)&gt;|([^)\\s]*))(?:\\s+"([^"]*)")?\\)';
 const PROTECTED_INLINE=/(`+)([\s\S]*?[^`])\1(?!`)|<!--[\s\S]*?-->|(?<!\\)(?:\\\\)*<img(?=[\s/>])(?:[^<>"']|"[^"]*"|'[^']*')*>/gi;
@@ -224,8 +230,8 @@ function inlMd(n){
       if(n.textContent==u&&/^(https?:|mailto:)/.test(u)&&!t)return '<'+u+'>';
       return '['+c()+']('+(/[\s()]/.test(u)?'<'+u+'>':u)+(t?' "'+t.replace(/"/g,"'")+'"':'')+')'}
     case 'IMG':{if(unchangedHtmlImage(n))return n.dataset.imageHtml;
-      if(n.hasAttribute('data-image-html')){const copy=n.cloneNode();copy.removeAttribute('data-image-html');return copy.outerHTML}
-      const t=n.getAttribute('title'),u=n.getAttribute('src')||'';return '!['+(n.alt||'').replace(/]/g,'')+']('+(/[\s()]/.test(u)?'<'+u+'>':u)+(t?' "'+t.replace(/"/g,"'")+'"':'')+')'}
+      if(n.hasAttribute('data-image-html')){const copy=authoredImage(n);copy.removeAttribute('data-image-html');return copy.outerHTML}
+      const t=n.getAttribute('title'),u=n.dataset.localAssetPath||n.getAttribute('src')||'';return '!['+(n.alt||'').replace(/]/g,'')+']('+(/[\s()]/.test(u)?'<'+u+'>':u)+(t?' "'+t.replace(/"/g,"'")+'"':'')+')'}
     case 'SPAN':
       if(n.classList.contains('math')){const d=n.classList.contains('block')?'$$':'$';return d+n.dataset.tex+d}
       return n.hasAttribute('class')?rawTag(n,c()):c();
@@ -347,7 +353,7 @@ function outline(root){
     if(t=='BR')return ' ';
     if(n.classList.contains('math'))return '$'+n.dataset.tex+'$';
     if(t=='A')return '['+kids(n)+']('+n.getAttribute('href')+')';
-    if(t=='IMG')return unchangedHtmlImage(n)?n.dataset.imageHtml:n.hasAttribute('data-image-html')?(()=>{const c=n.cloneNode();c.removeAttribute('data-image-html');return c.outerHTML})():'!['+(n.alt||'')+']('+n.getAttribute('src')+')';
+    if(t=='IMG')return unchangedHtmlImage(n)?n.dataset.imageHtml:n.hasAttribute('data-image-html')?(()=>{const c=authoredImage(n);c.removeAttribute('data-image-html');return c.outerHTML})():'!['+(n.alt||'')+']('+(n.dataset.localAssetPath||n.getAttribute('src'))+')';
     if(t=='CODE'){const tx=x=>x.nodeType==3?x.nodeValue:x.nodeName=='BR'?' ':[...x.childNodes].map(tx).join('');return '`'+tx(n)+'`'}
     if(t=='SUP'&&n.classList.contains('fnref'))return defined.has(n.dataset.fn)?'^sup^'+n.dataset.fn+'^sup^':'[^'+n.dataset.fn+']';
     const m=MK[t];return m?m+kids(n)+m:kids(n);

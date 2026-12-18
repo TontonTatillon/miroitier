@@ -109,6 +109,9 @@ main.swapped{flex-direction:row-reverse}
 .editor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .image-dimensions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
 .image-dimensions label+label{margin-top:0}
+.image-actions{flex-wrap:wrap;align-items:center}
+.image-actions .sp{flex:1 1 auto}
+.image-actions [data-result]{color:var(--mute)}
 .editor-preview{display:flow-root;contain:layout paint;align-self:stretch;max-height:48vh;min-height:110px;overflow:auto;padding:12px;border:1px solid var(--line);border-radius:5px;background:var(--bg)}
 .editor-preview:empty{display:none}
 .editor-preview img{max-width:100%}
@@ -138,7 +141,10 @@ main.swapped{flex-direction:row-reverse}
 #docs-panel{position:absolute;z-index:30;right:12px;top:calc(100% - 1px);width:min(360px,calc(100vw - 24px));max-height:min(65vh,520px);overflow:auto;padding:10px;border:1px solid var(--line);border-radius:0 0 8px 8px;background:var(--pane);box-shadow:0 8px 24px #0003;color:var(--ink)}
 #docs-panel[hidden]{display:none}
 .docs-actions{display:flex;gap:6px;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--line)}
-.docs-actions button{flex:1;font-size:13px}
+.docs-actions button{flex:0 0 34px;width:34px;height:34px;padding:4px}
+.docs-actions button svg{width:19px;height:19px}
+.assets-button .assets-icons{display:flex;align-items:center;gap:1px}
+.assets-button .assets-icons svg{width:14px;height:14px}
 .doc-row{display:flex;align-items:center;gap:6px;padding:3px;border-radius:5px}
 .doc-row.current{background:color-mix(in srgb,var(--acc) 13%,transparent)}
 .doc-select{flex:1;justify-content:flex-start;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-color:transparent;background:transparent}
@@ -176,6 +182,7 @@ header,#tbar,#left,#div,#dlg,#about,#sb,.editor-modal,#pre .mermaid-edit{display
   <div class="tb" id="tb"></div><span class="sp"></span><div class="tb" id="fb"></div>
   <div id="docs-panel" hidden aria-label="Documents ouverts"></div>
   <input type="file" id="file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
+  <input type="file" id="assets" webkitdirectory directory multiple hidden>
 </header>
 <div id="tbar" class="tb" hidden aria-label="Édition du tableau"></div>
 <main>
@@ -211,10 +218,11 @@ header,#tbar,#left,#div,#dlg,#about,#sb,.editor-modal,#pre .mermaid-edit{display
   <div class="btns"><button id="dok">OK</button><button id="dcancel">Annuler</button><button id="drm">Retirer le lien</button></div>
 </div></div>
 <div id="image-editor" class="editor-modal" hidden role="dialog" aria-modal="true" aria-labelledby="image-title"><div class="box">
-  <h3 id="image-title">Image HTML</h3>
+  <h3 id="image-title">Image et lien</h3>
   <div class="editor-grid">
     <div>
       <label>Adresse de l’image<input id="image-src" autocomplete="off" placeholder="images/photo.jpg" required></label>
+      <label id="image-link-row">Lien associé (facultatif)<input id="image-link" autocomplete="off" placeholder="https://…"></label>
       <label>Texte alternatif<input id="image-alt"></label>
       <div class="image-dimensions">
         <label>Largeur (px)<input id="image-width" type="number" min="1" step="1" inputmode="numeric"></label>
@@ -225,7 +233,13 @@ header,#tbar,#left,#div,#dlg,#about,#sb,.editor-modal,#pre .mermaid-edit{display
     </div>
     <div class="editor-preview" role="region" aria-label="Aperçu de l’image" id="image-preview"></div>
   </div>
-  <div class="btns"><button type="button" data-cancel>Annuler</button><button type="button" data-apply>Appliquer</button></div>
+  <div class="btns image-actions">
+    <button type="button" id="image-follow-link">Suivre le lien</button>
+    <button type="button" data-result="remove-link">Retirer le lien</button>
+    <button type="button" data-result="delete-image">Supprimer l’image</button>
+    <span class="sp"></span>
+    <button type="button" data-cancel>Annuler</button><button type="button" data-apply>Appliquer</button>
+  </div>
 </div></div>
 <div id="diagram-editor" class="editor-modal" hidden role="dialog" aria-modal="true" aria-labelledby="diagram-title"><div class="box">
   <h3 id="diagram-title">Modifier le diagramme Mermaid</h3>
@@ -320,7 +334,13 @@ function unchangedHtmlImage(img){
   if(!img.hasAttribute('data-image-html'))return false;
   const original=htmlImage(img.dataset.imageHtml);if(!original)return false;original.removeAttribute('data-image-html');
   const current=img.cloneNode();current.removeAttribute('data-image-html');
+  if(current.hasAttribute('data-local-asset-path')){current.setAttribute('src',current.dataset.localAssetPath);current.removeAttribute('data-local-asset-path')}
   return original.outerHTML===current.outerHTML;
+}
+function authoredImage(img){
+  const copy=img.cloneNode();
+  if(copy.hasAttribute('data-local-asset-path')){copy.setAttribute('src',copy.dataset.localAssetPath);copy.removeAttribute('data-local-asset-path')}
+  return copy;
 }
 const LP='\\((?:&lt;(.*?)&gt;|([^)\\s]*))(?:\\s+"([^"]*)")?\\)';
 const PROTECTED_INLINE=/(`+)([\s\S]*?[^`])\1(?!`)|<!--[\s\S]*?-->|(?<!\\)(?:\\\\)*<img(?=[\s/>])(?:[^<>"']|"[^"]*"|'[^']*')*>/gi;
@@ -502,8 +522,8 @@ function inlMd(n){
       if(n.textContent==u&&/^(https?:|mailto:)/.test(u)&&!t)return '<'+u+'>';
       return '['+c()+']('+(/[\s()]/.test(u)?'<'+u+'>':u)+(t?' "'+t.replace(/"/g,"'")+'"':'')+')'}
     case 'IMG':{if(unchangedHtmlImage(n))return n.dataset.imageHtml;
-      if(n.hasAttribute('data-image-html')){const copy=n.cloneNode();copy.removeAttribute('data-image-html');return copy.outerHTML}
-      const t=n.getAttribute('title'),u=n.getAttribute('src')||'';return '!['+(n.alt||'').replace(/]/g,'')+']('+(/[\s()]/.test(u)?'<'+u+'>':u)+(t?' "'+t.replace(/"/g,"'")+'"':'')+')'}
+      if(n.hasAttribute('data-image-html')){const copy=authoredImage(n);copy.removeAttribute('data-image-html');return copy.outerHTML}
+      const t=n.getAttribute('title'),u=n.dataset.localAssetPath||n.getAttribute('src')||'';return '!['+(n.alt||'').replace(/]/g,'')+']('+(/[\s()]/.test(u)?'<'+u+'>':u)+(t?' "'+t.replace(/"/g,"'")+'"':'')+')'}
     case 'SPAN':
       if(n.classList.contains('math')){const d=n.classList.contains('block')?'$$':'$';return d+n.dataset.tex+d}
       return n.hasAttribute('class')?rawTag(n,c()):c();
@@ -625,7 +645,7 @@ function outline(root){
     if(t=='BR')return ' ';
     if(n.classList.contains('math'))return '$'+n.dataset.tex+'$';
     if(t=='A')return '['+kids(n)+']('+n.getAttribute('href')+')';
-    if(t=='IMG')return unchangedHtmlImage(n)?n.dataset.imageHtml:n.hasAttribute('data-image-html')?(()=>{const c=n.cloneNode();c.removeAttribute('data-image-html');return c.outerHTML})():'!['+(n.alt||'')+']('+n.getAttribute('src')+')';
+    if(t=='IMG')return unchangedHtmlImage(n)?n.dataset.imageHtml:n.hasAttribute('data-image-html')?(()=>{const c=authoredImage(n);c.removeAttribute('data-image-html');return c.outerHTML})():'!['+(n.alt||'')+']('+(n.dataset.localAssetPath||n.getAttribute('src'))+')';
     if(t=='CODE'){const tx=x=>x.nodeType==3?x.nodeValue:x.nodeName=='BR'?' ':[...x.childNodes].map(tx).join('');return '`'+tx(n)+'`'}
     if(t=='SUP'&&n.classList.contains('fnref'))return defined.has(n.dataset.fn)?'^sup^'+n.dataset.fn+'^sup^':'[^'+n.dataset.fn+']';
     const m=MK[t];return m?m+kids(n)+m:kids(n);
@@ -802,15 +822,17 @@ const $=id=>document.getElementById(id), src=$('src'), hl=$('hl'), pre=$('pre'),
 const pre2md=()=>html2md(pre);
 const KEY='editeur-md-v2';
 const TABS_KEY='miroitier-documents-v1';
-const DEMO="# Le gâteau au chocolat qui voulait faire croustiller le monde\n\n*Carnet de cuisine, laboratoire de gourmandise et terrain de jeu Markdown.* Cette recette est généreuse, joyeuse, un peu spectaculaire, et surtout **faite pour être essayée**. Elle donne un gâteau de 10 à 12 parts avec une base biscuitée qui chante sous la dent, une mousse au chocolat tendre et une ganache brillante. Prévoir une nuit de repos, un tablier et, si possible, une petite cuillère de secours.\n\n![Part de gâteau au chocolat avec ganache brillante](https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=1200&q=85 \"Photo de gâteau au chocolat — Unsplash\")\n\n*Photographie illustrative via [Unsplash](https://unsplash.com/photos/a-piece-of-chocolate-cake-on-a-plate-2N8C4h8X4aY) ; images utilisables selon la [licence Unsplash](https://unsplash.com/license). Les images distantes demandent une connexion Internet.*\n\n> **Mission du jour :** fabriquer un dessert à étages qui croque, fond, brille et déclenche des « oh ! » autour de la table. Pas besoin d’être pâtissier professionnel : on avance calmement, on goûte souvent (contrôle qualité oblige), et on célèbre chaque étape.\n\n## La promesse crousti-fondante\n\nLa base est une fine couche de biscuit et de chocolat qui reste craquante sous la mousse. Au-dessus : une ganache montée toute douce, puis un glaçage sombre qui reflète les sourires. Une pointe de fleur de sel réveille le chocolat, tandis que les noisettes toastées ajoutent un petit *crac* parfaitement indécent.\n\n| Couche | Texture | Temps actif | Repos |\n|:--|:--|--:|--:|\n| Base croustillante | craquante, friable | 25 min | 20 min |\n| Biscuit cacao | souple et moelleux | 20 min | 18 min de cuisson |\n| Mousse chocolat | aérienne, dense juste ce qu’il faut | 30 min | 6 h minimum |\n| Glaçage miroir | lisse et brillant | 20 min | 1 h au frais |\n\n**Rendement :** 10 à 12 parts · **Moule :** cercle de 20 cm · **Niveau :** accessible si l’on respecte les repos · **Préparation totale :** environ 1 h 45, répartie sur deux jours.\n\n## Avant de sortir le fouet\n\n### Matériel utile\n\n- Un cercle à pâtisserie de 20 cm et une bande de rhodoïd (ou du papier cuisson bien ajusté).\n- Deux saladiers, une casserole, un fouet et une maryse.\n- Un batteur électrique pour la crème, une spatule coudée si vous en avez une.\n- Une balance précise : en pâtisserie, les grammes sont de petits chefs d’orchestre.\n- Un thermomètre de cuisine pour le glaçage (fortement conseillé).\n- Du papier cuisson, une plaque et une grille posée au-dessus d’un plat.\n\n> **Organisation anti-panique :** la veille, préparez le biscuit, la base croustillante et la mousse. Le jour J, glacez le gâteau bien froid. Vous aurez alors du temps pour mettre la table et prétendre que tout était improvisé.\n\n## La liste de courses\n\n### Pour la base qui fait « crac »\n\n- 120 g de biscuits sablés ou de crêpes dentelle\n- 70 g de noisettes torréfiées, grossièrement concassées\n- 110 g de chocolat noir à 60–70 %\n- 35 g de beurre doux\n- 1 pincée de fleur de sel\n\n### Pour le biscuit cacao\n\n- 2 œufs à température ambiante\n- 70 g de sucre blond\n- 45 g de farine\n- 20 g de cacao non sucré\n- 25 g de beurre fondu\n- 1/2 cuillère à café de levure chimique\n- 1 pincée de sel fin\n\n### Pour la mousse\n\n- 250 g de chocolat noir\n- 450 g de crème liquide entière très froide (35 % de matière grasse)\n- 2 jaunes d’œufs\n- 35 g de sucre\n- 60 g de lait entier\n- 3 g de gélatine (une feuille et demie, selon le format)\n\n### Pour le glaçage miroir\n\n- 110 g de sucre\n- 75 g d’eau\n- 75 g de crème liquide\n- 100 g de chocolat noir\n- 4 g de gélatine\n\n**Finitions joyeuses :** cacao, copeaux de chocolat, noisettes entières, framboises, zestes d’orange ou quelques éclats de caramel. La décoration n’est pas un concours : elle doit surtout vous donner envie d’attraper une fourchette.\n\n## Le plan de bataille gourmand\n\n```mermaid\nflowchart TD\n  A[Peser et préparer] --> B[Cuire le biscuit]\n  B --> C[Refroidir]\n  C --> D[Ajouter la base croustillante]\n  D --> E[Couler la mousse]\n  E --> F[Repos au froid]\n  F --> G[Glacer le gâteau]\n  G --> H[Décorer et partager]\n```\n\n### 1. Le biscuit cacao, petit coussin moelleux\n\n1. Chauffez le four à **170 °C** en chaleur statique. Posez le cercle sur une plaque recouverte de papier cuisson.\n2. Fouettez les œufs et le sucre pendant 3 à 4 minutes. Le mélange doit pâlir et devenir mousseux, comme s’il avait reçu une très bonne nouvelle.\n3. Tamisez ensemble farine, cacao, levure et sel. Incorporez-les délicatement avec une maryse.\n4. Ajoutez le beurre fondu tiède en filet. Mélangez juste assez pour obtenir une pâte homogène ; un biscuit n’aime pas les longues réunions.\n5. Étalez dans le cercle, lissez et enfournez **16 à 18 minutes**. Une pointe ressort presque sèche. Laissez refroidir complètement.\n\n![Biscuit au chocolat en préparation sur une table de cuisine](https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&w=1100&q=85 \"Inspiration chocolatée — Unsplash\")\n\n*Photo illustrative de chocolat et de pâtisserie : [Unsplash](https://unsplash.com/s/photos/chocolate-baking), sous [licence Unsplash](https://unsplash.com/license).*  \nAu besoin, le biscuit peut être cuit la veille. Emballez-le une fois froid : il gardera son moelleux et vous offrira une journée moins chargée.\n\n### 2. La base croustillante, le bruit officiel du dessert\n\n1. Faites fondre doucement le chocolat et le beurre. Retirez du feu dès que le mélange est lisse.\n2. Écrasez les biscuits en miettes irrégulières. On veut de la texture, pas une poudre triste.\n3. Ajoutez noisettes et fleur de sel, puis enrobez le tout de chocolat fondu.\n4. Posez le biscuit froid dans le cercle chemisé. Étalez le croustillant dessus en couche régulière, en tassant très légèrement.\n5. Réfrigérez pendant que vous préparez la mousse.\n\n**Astuce texture :** gardez quelques éclats de noisette assez gros. Ils sont les percussionnistes de ce gâteau.\n\n<img src=\"https://images.unsplash.com/photo-1606890737304-57a1ca8a5b62?auto=format&fit=crop&w=1100&q=85\"\n     alt=\"Dessert au chocolat décoré de fruits\"\n     width=\"760\"\n     height=\"420\"\n     style=\"display:block;max-width:100%;height:auto;border:3px solid #6b3b2a;border-radius:14px;box-shadow:0 8px 22px rgba(50,20,10,.22);margin:1rem auto;\">\n\n*Autre inspiration photographique : [Unsplash](https://unsplash.com/s/photos/chocolate-dessert) — [licence Unsplash](https://unsplash.com/license). Cette balise HTML montre les attributs `alt`, `width`, `height` et `style`.*\n\n### 3. La mousse, nuage très sérieux\n\n1. Faites tremper la gélatine dans un grand bol d’eau froide pendant 10 minutes.\n2. Hachez finement le chocolat et placez-le dans un saladier.\n3. Chauffez lait, jaunes et sucre en remuant sans arrêt jusqu’à **82 °C**. La crème anglaise doit napper la spatule ; surtout, ne la laissez pas bouillir.\n4. Hors du feu, ajoutez la gélatine essorée. Versez sur le chocolat en trois fois, en mélangeant du centre vers l’extérieur. Vous obtenez une émulsion lisse et brillante.\n5. Laissez redescendre à **35 °C**. Fouettez la crème froide jusqu’au bec souple : elle doit tenir, mais rester satinée.\n6. Incorporez d’abord un tiers de crème pour détendre le chocolat, puis le reste en deux fois avec une maryse.\n7. Versez la mousse dans le cercle, lissez et congelez au moins **6 heures**, idéalement toute la nuit.\n\n> **Le thermomètre n’est pas un juge.** Il donne un repère. Si la crème épaissit trop vite, retirez-la du feu ; si le chocolat vous semble tiède, attendez un peu avant d’ajouter la crème montée. On cuisine, on observe, on s’adapte.\n\n### 4. Le glaçage miroir sans stress\n\nFaites tremper la gélatine. Dans une casserole, portez eau et sucre à ébullition. Ajoutez la crème chaude, puis versez le sirop sur le chocolat haché. Patientez une minute, mélangez doucement, ajoutez la gélatine essorée et mixez au mixeur plongeant sans incorporer d’air.\n\nLaissez refroidir le glaçage à **32–34 °C**. Démoulez le gâteau encore congelé, posez-le sur une grille et versez en spirale du centre vers les bords. Une seule coulée généreuse suffit. Les coulures récupérées peuvent être filtrées et réutilisées une fois.\n\n```mermaid\nsequenceDiagram\n  participant C as Chocolat\n  participant S as Sirop\n  participant G as Glaçage\n  participant F as Gâteau froid\n  S->>C: Versement chaud en trois fois\n  C->>G: Émulsionner sans bulles\n  Note over G: Refroidir à 32–34 °C\n  G->>F: Couler d'un geste régulier\n  F-->>G: Égoutter sur la grille\n```\n\n### 5. La décoration qui fait sourire\n\nQuand le glaçage a fini de s’égoutter, transférez le gâteau sur son plat. Ajoutez copeaux, noisettes et fruits. Pour un effet très « pâtisserie de vitrine », dessinez quelques traits de chocolat fondu et déposez une pincée de fleur de sel.\n\n![Gâteau et douceurs au chocolat pour une table festive](https://images.unsplash.com/photo-1603532648955-039310d9ed75?auto=format&fit=crop&w=1200&q=85 \"Pâtisserie festive — Unsplash\")\n\n*Photo d’ambiance : [recherche Chocolate sur Unsplash](https://unsplash.com/s/photos/chocolate-cake), photos sous [licence Unsplash](https://unsplash.com/license).* Si une image ne se charge pas, c’est probablement la connexion qui boude : la recette, elle, reste parfaitement réalisable.\n\n## Un peu de maths, beaucoup de chocolat\n\n### Dosage et partage\n\nPour un cercle de diamètre $d=20\\,\\mathrm{cm}$, la surface du gâteau vaut $A=\\pi r^2$, donc ici $A=\\pi\\times 10^2\\approx314\\,\\mathrm{cm}^2$. Un cercle de 24 cm demanderait environ $\\left(\\frac{24}{20}\\right)^2=1{,}44$ fois les quantités : augmentez-les de 44 %.\n\n$$\n\\text{facteur de recette}=\\left(\\frac{d_{\\text{nouveau}}}{d_{\\text{initial}}}\\right)^2\n$$\n\nLa formule rappelle que l’on adapte les volumes à la surface, pas seulement au diamètre. Pour 12 parts égales, chaque portion représente environ $\\frac{1}{12}$ du gâteau. En pratique, un couteau chaud et essuyé entre les parts aide à garder une coupe nette.\n\n### Température et patience\n\nLe chocolat fond, l’émulsion se forme, puis le froid fait prendre la mousse. En modèle simplifié, la température de refroidissement peut s’écrire $T(t)=T_{\\text{frigo}}+(T_0-T_{\\text{frigo}})e^{-kt}$. On ne va pas sortir le chronomètre : la formule décrit simplement pourquoi un gâteau bien froid glace plus régulièrement.\n\nL’énergie thermique nécessaire à refroidir une masse $m$ est approximativement $Q=mc\\Delta T$. Un grand gâteau met donc plus longtemps à perdre sa chaleur qu’une petite cuillerée de mousse. La patience est un ingrédient, même si elle ne figure pas sur la liste de courses.\n\n## La recette en un clin d’œil\n\n```mermaid\npie showData\n  title Répartition indicative du temps actif\n  \"Biscuit et base\" : 25\n  \"Mousse\" : 30\n  \"Glaçage\" : 20\n  \"Montage et décoration\" : 25\n```\n\n| Moment | Action | Repère utile | Peut-on anticiper ? |\n|---|---|---|:---:|\n| J-1 matin | Cuire le biscuit | 170 °C, 16–18 min | Oui |\n| J-1 matin | Préparer le croustillant | Chocolat juste fondu | Oui |\n| J-1 après-midi | Monter la mousse | Crème au bec souple | Oui |\n| J-1 soir | Congeler le gâteau | 6 h minimum | Oui, toute la nuit |\n| Jour J | Glacer et décorer | Glaçage à 32–34 °C | À faire le jour même |\n| Jour J | Déguster | Couteau chaud | Sans attendre ! |\n\n## Diagnostic de pâtissier en chaussettes\n\n### Le glaçage est mat\n\nIl était peut-être trop froid, ou le gâteau n’était pas assez congelé. Réchauffez très doucement le glaçage et vérifiez sa température. Ne le faites pas bouillir : le chocolat n’aime pas les bains chauds interminables.\n\n### La mousse est granuleuse\n\nLe chocolat a pu être trop chaud au contact de la crème, ou trop froid et déjà épaissi. Laissez les deux préparations se rapprocher de la même température avant de les mélanger. Une émulsion réussie est lisse avant même l’arrivée de la crème montée.\n\n### La base s’effrite à la découpe\n\nElle n’a peut-être pas assez refroidi, ou le couteau est trop froid. Passez la lame sous l’eau chaude et essuyez-la après chaque part. Le croustillant doit rester solide, pas devenir un chantier archéologique.\n\n### Le gâteau colle au cercle\n\nUne bande de rhodoïd change la vie. Sinon, passez rapidement un torchon tiède autour du cercle et soulevez doucement. Pas de grand coup de théâtre : juste une main calme.\n\n## Variantes pour les jours inspirés\n\n- **Version orange :** ajoutez le zeste d’une orange bio dans la mousse et quelques dés confits dans la base.\n- **Version café :** dissolvez une cuillère à café d’expresso soluble dans le lait chaud.\n- **Version praliné :** remplacez 30 g de chocolat de la base par 30 g de praliné.\n- **Version sans noisette :** utilisez des graines de courge torréfiées ou davantage de biscuits.\n- **Version fruitée :** glissez une fine couche de confit de framboise sur le biscuit, sous le croustillant.\n- **Version mini :** montez la recette dans des cercles individuels et réduisez le temps de décongélation.\n\nLes substitutions changent parfois la texture. Notez vos essais : un carnet de cuisine est un laboratoire où les « ratés » deviennent des découvertes avec un bon nom.\n\n## Liste de vérification avant le grand « miam »\n\n- [x] Tous les ingrédients sont pesés et prêts.\n- [x] Le biscuit est froid avant de recevoir le croustillant.\n- [x] La mousse a reposé suffisamment longtemps.\n- [ ] Le glaçage est à la bonne température.\n- [ ] Le plat de service attend à proximité.\n- [ ] Quelqu’un a été chargé de préparer le café.\n\n## Le service : roulement de tambour\n\nSortez le gâteau du réfrigérateur **15 à 20 minutes** avant de le couper. La mousse sera plus souple et les arômes du chocolat plus présents. Servez une part avec quelques fruits acidulés, un café ou un thé noir. Puis observez le silence soudain autour de la table : c’est souvent le meilleur compliment.\n\nSi vous préparez ce dessert pour une fête, vous pouvez ajouter une petite pancarte : *« Attention, croustillant susceptible de provoquer des secondes parts. »* Les restes se conservent 48 heures au réfrigérateur, sous cloche. Le gâteau supporte aussi la congélation sans glaçage ; décongelez-le lentement au réfrigérateur.\n\n> **Dernière consigne :** partagez les parts généreusement, mais gardez la plus belle miette croustillante pour la personne qui a fait la vaisselle. C’est une règle ancienne, écrite dans le grand livre imaginaire des desserts heureux.\n\n### Mini lexique gourmand\n\n- **Émulsion :** mélange stable d’ingrédients qui ne se réunissent pas spontanément, comme le chocolat et le liquide.\n- **Bec souple :** pointe de crème fouettée qui retombe légèrement quand on retire le fouet.\n- **Tempérer :** ramener doucement une préparation à une température donnée.\n- **Napper :** couvrir uniformément une surface d’une préparation fluide.\n- **Torréfier :** chauffer à sec pour intensifier le parfum des fruits secs.\n\n### Références et images\n\nLes photos de cette démonstration sont chargées depuis Unsplash et restent facultatives pour suivre la recette. Elles sont proposées sous la [licence Unsplash](https://unsplash.com/license), qui autorise leur usage gratuit selon ses conditions. Voir aussi la [FAQ officielle sur les usages personnels et commerciaux](https://help.unsplash.com/en/articles/2612315-can-i-use-unsplash-images-for-personal-or-commercial-projects). Les URLs utilisées ci-dessus sont des exemples de recherche et d’illustration ; remplacez-les par vos propres images locales pour un document autonome.\n\n---\n\n**Fin de la recette — début des applaudissements, des miettes et du bonheur chocolaté.**\n";
+const DEMO="# Le gâteau au chocolat qui voulait faire croustiller le monde\r\n\r\n*Carnet de cuisine, laboratoire de gourmandise et terrain de jeu Markdown.* Cette recette est généreuse, joyeuse, un peu spectaculaire, et surtout **faite pour être essayée**. Elle donne un gâteau de 10 à 12 parts avec une base biscuitée qui chante sous la dent, une mousse au chocolat tendre et une ganache brillante. Prévoir une nuit de repos, un tablier et, si possible, une petite cuillère de secours.\r\n\r\n![Part de gâteau au chocolat avec ganache brillante](https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=1200&q=85 \"Photo de gâteau au chocolat — Unsplash\")\r\n\r\n*Photographie illustrative via [Unsplash](https://unsplash.com/photos/a-piece-of-chocolate-cake-on-a-plate-2N8C4h8X4aY) ; images utilisables selon la [licence Unsplash](https://unsplash.com/license). Les images distantes demandent une connexion Internet.*\r\n\r\n> **Mission du jour :** fabriquer un dessert à étages qui croque, fond, brille et déclenche des « oh ! » autour de la table. Pas besoin d’être pâtissier professionnel : on avance calmement, on goûte souvent (contrôle qualité oblige), et on célèbre chaque étape.\r\n\r\n## La promesse crousti-fondante\r\n\r\nLa base est une fine couche de biscuit et de chocolat qui reste craquante sous la mousse. Au-dessus : une ganache montée toute douce, puis un glaçage sombre qui reflète les sourires. Une pointe de fleur de sel réveille le chocolat, tandis que les noisettes toastées ajoutent un petit *crac* parfaitement indécent.\r\n\r\n| Couche | Texture | Temps actif | Repos |\r\n|:--|:--|--:|--:|\r\n| Base croustillante | craquante, friable | 25 min | 20 min |\r\n| Biscuit cacao | souple et moelleux | 20 min | 18 min de cuisson |\r\n| Mousse chocolat | aérienne, dense juste ce qu’il faut | 30 min | 6 h minimum |\r\n| Glaçage miroir | lisse et brillant | 20 min | 1 h au frais |\r\n\r\n**Rendement :** 10 à 12 parts · **Moule :** cercle de 20 cm · **Niveau :** accessible si l’on respecte les repos · **Préparation totale :** environ 1 h 45, répartie sur deux jours.\r\n\r\n## Avant de sortir le fouet\r\n\r\n### Matériel utile\r\n\r\n- Un cercle à pâtisserie de 20 cm et une bande de rhodoïd (ou du papier cuisson bien ajusté).\r\n- Deux saladiers, une casserole, un fouet et une maryse.\r\n- Un batteur électrique pour la crème, une spatule coudée si vous en avez une.\r\n- Une balance précise : en pâtisserie, les grammes sont de petits chefs d’orchestre.\r\n- Un thermomètre de cuisine pour le glaçage (fortement conseillé).\r\n- Du papier cuisson, une plaque et une grille posée au-dessus d’un plat.\r\n\r\n> **Organisation anti-panique :** la veille, préparez le biscuit, la base croustillante et la mousse. Le jour J, glacez le gâteau bien froid. Vous aurez alors du temps pour mettre la table et prétendre que tout était improvisé.\r\n\r\n## La liste de courses\r\n\r\n### Pour la base qui fait « crac »\r\n\r\n- 120 g de biscuits sablés ou de crêpes dentelle\r\n- 70 g de noisettes torréfiées, grossièrement concassées\r\n- 110 g de chocolat noir à 60–70 %\r\n- 35 g de beurre doux\r\n- 1 pincée de fleur de sel\r\n\r\n### Pour le biscuit cacao\r\n\r\n- 2 œufs à température ambiante\r\n- 70 g de sucre blond\r\n- 45 g de farine\r\n- 20 g de cacao non sucré\r\n- 25 g de beurre fondu\r\n- 1/2 cuillère à café de levure chimique\r\n- 1 pincée de sel fin\r\n\r\n### Pour la mousse\r\n\r\n- 250 g de chocolat noir\r\n- 450 g de crème liquide entière très froide (35 % de matière grasse)\r\n- 2 jaunes d’œufs\r\n- 35 g de sucre\r\n- 60 g de lait entier\r\n- 3 g de gélatine (une feuille et demie, selon le format)\r\n\r\n### Pour le glaçage miroir\r\n\r\n- 110 g de sucre\r\n- 75 g d’eau\r\n- 75 g de crème liquide\r\n- 100 g de chocolat noir\r\n- 4 g de gélatine\r\n\r\n**Finitions joyeuses :** cacao, copeaux de chocolat, noisettes entières, framboises, zestes d’orange ou quelques éclats de caramel. La décoration n’est pas un concours : elle doit surtout vous donner envie d’attraper une fourchette.\r\n\r\n## Le plan de bataille gourmand\r\n\r\n```mermaid\r\nflowchart TD\r\n  A[Peser et préparer] --> B[Cuire le biscuit]\r\n  B --> C[Refroidir]\r\n  C --> D[Ajouter la base croustillante]\r\n  D --> E[Couler la mousse]\r\n  E --> F[Repos au froid]\r\n  F --> G[Glacer le gâteau]\r\n  G --> H[Décorer et partager]\r\n```\r\n\r\n### 1. Le biscuit cacao, petit coussin moelleux\r\n\r\n1. Chauffez le four à **170 °C** en chaleur statique. Posez le cercle sur une plaque recouverte de papier cuisson.\r\n2. Fouettez les œufs et le sucre pendant 3 à 4 minutes. Le mélange doit pâlir et devenir mousseux, comme s’il avait reçu une très bonne nouvelle.\r\n3. Tamisez ensemble farine, cacao, levure et sel. Incorporez-les délicatement avec une maryse.\r\n4. Ajoutez le beurre fondu tiède en filet. Mélangez juste assez pour obtenir une pâte homogène ; un biscuit n’aime pas les longues réunions.\r\n5. Étalez dans le cercle, lissez et enfournez **16 à 18 minutes**. Une pointe ressort presque sèche. Laissez refroidir complètement.\r\n\r\n![Biscuit au chocolat en préparation sur une table de cuisine](https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&w=1100&q=85 \"Inspiration chocolatée — Unsplash\")\r\n\r\n*Photo illustrative de chocolat et de pâtisserie : [Unsplash](https://unsplash.com/s/photos/chocolate-baking), sous [licence Unsplash](https://unsplash.com/license).*\r\nAu besoin, le biscuit peut être cuit la veille. Emballez-le une fois froid : il gardera son moelleux et vous offrira une journée moins chargée.\r\n\r\n### 2. La base croustillante, le bruit officiel du dessert\r\n\r\n1. Faites fondre doucement le chocolat et le beurre. Retirez du feu dès que le mélange est lisse.\r\n2. Écrasez les biscuits en miettes irrégulières. On veut de la texture, pas une poudre triste.\r\n3. Ajoutez noisettes et fleur de sel, puis enrobez le tout de chocolat fondu.\r\n4. Posez le biscuit froid dans le cercle chemisé. Étalez le croustillant dessus en couche régulière, en tassant très légèrement.\r\n5. Réfrigérez pendant que vous préparez la mousse.\r\n\r\n**Astuce texture :** gardez quelques éclats de noisette assez gros. Ils sont les percussionnistes de ce gâteau.\r\n\r\n<img src=\"https://images.unsplash.com/photo-1606890737304-57a1ca8a5b62?auto=format&fit=crop&w=1100&q=85\"\r\n     alt=\"Dessert au chocolat décoré de fruits\"\r\n     width=\"760\"\r\n     height=\"420\"\r\n     style=\"display:block;max-width:100%;height:auto;border:3px solid #6b3b2a;border-radius:14px;box-shadow:0 8px 22px rgba(50,20,10,.22);margin:1rem auto;\">\r\n\r\n*Autre inspiration photographique : [Unsplash](https://unsplash.com/s/photos/chocolate-dessert) — [licence Unsplash](https://unsplash.com/license). Cette balise HTML montre les attributs `alt`, `width`, `height` et `style`.*\r\n\r\n### 3. La mousse, nuage très sérieux\r\n\r\n1. Faites tremper la gélatine dans un grand bol d’eau froide pendant 10 minutes.\r\n2. Hachez finement le chocolat et placez-le dans un saladier.\r\n3. Chauffez lait, jaunes et sucre en remuant sans arrêt jusqu’à **82 °C**. La crème anglaise doit napper la spatule ; surtout, ne la laissez pas bouillir.\r\n4. Hors du feu, ajoutez la gélatine essorée. Versez sur le chocolat en trois fois, en mélangeant du centre vers l’extérieur. Vous obtenez une émulsion lisse et brillante.\r\n5. Laissez redescendre à **35 °C**. Fouettez la crème froide jusqu’au bec souple : elle doit tenir, mais rester satinée.\r\n6. Incorporez d’abord un tiers de crème pour détendre le chocolat, puis le reste en deux fois avec une maryse.\r\n7. Versez la mousse dans le cercle, lissez et congelez au moins **6 heures**, idéalement toute la nuit.\r\n\r\n> **Le thermomètre n’est pas un juge.** Il donne un repère. Si la crème épaissit trop vite, retirez-la du feu ; si le chocolat vous semble tiède, attendez un peu avant d’ajouter la crème montée. On cuisine, on observe, on s’adapte.\r\n\r\n### 4. Le glaçage miroir sans stress\r\n\r\nFaites tremper la gélatine. Dans une casserole, portez eau et sucre à ébullition. Ajoutez la crème chaude, puis versez le sirop sur le chocolat haché. Patientez une minute, mélangez doucement, ajoutez la gélatine essorée et mixez au mixeur plongeant sans incorporer d’air.\r\n\r\nLaissez refroidir le glaçage à **32–34 °C**. Démoulez le gâteau encore congelé, posez-le sur une grille et versez en spirale du centre vers les bords. Une seule coulée généreuse suffit. Les coulures récupérées peuvent être filtrées et réutilisées une fois.\r\n\r\n```mermaid\r\nsequenceDiagram\r\n  participant C as Chocolat\r\n  participant S as Sirop\r\n  participant G as Glaçage\r\n  participant F as Gâteau froid\r\n  S->>C: Versement chaud en trois fois\r\n  C->>G: Émulsionner sans bulles\r\n  Note over G: Refroidir à 32–34 °C\r\n  G->>F: Couler d'un geste régulier\r\n  F-->>G: Égoutter sur la grille\r\n```\r\n\r\n### 5. La décoration qui fait sourire\r\n\r\nQuand le glaçage a fini de s’égoutter, transférez le gâteau sur son plat. Ajoutez copeaux, noisettes et fruits. Pour un effet très « pâtisserie de vitrine », dessinez quelques traits de chocolat fondu et déposez une pincée de fleur de sel.\r\n\r\n![Gâteau et douceurs au chocolat pour une table festive](https://images.unsplash.com/photo-1603532648955-039310d9ed75?auto=format&fit=crop&w=1200&q=85 \"Pâtisserie festive — Unsplash\")\r\n\r\n*Photo d’ambiance : [recherche Chocolate sur Unsplash](https://unsplash.com/s/photos/chocolate-cake), photos sous [licence Unsplash](https://unsplash.com/license).* Si une image ne se charge pas, c’est probablement la connexion qui boude : la recette, elle, reste parfaitement réalisable.\r\n\r\n## Un peu de maths, beaucoup de chocolat\r\n\r\n### Dosage et partage\r\n\r\nPour un cercle de diamètre $d=20\\,\\mathrm{cm}$, la surface du gâteau vaut $A=\\pi r^2$, donc ici $A=\\pi\\times 10^2\\approx314\\,\\mathrm{cm}^2$. Un cercle de 24 cm demanderait environ $\\left(\\frac{24}{20}\\right)^2=1{,}44$ fois les quantités : augmentez-les de 44 %.\r\n\r\n$$\r\n\\text{facteur de recette}=\\left(\\frac{d_{\\text{nouveau}}}{d_{\\text{initial}}}\\right)^2\r\n$$\r\n\r\nLa formule rappelle que l’on adapte les volumes à la surface, pas seulement au diamètre. Pour 12 parts égales, chaque portion représente environ $\\frac{1}{12}$ du gâteau. En pratique, un couteau chaud et essuyé entre les parts aide à garder une coupe nette.\r\n\r\n### Température et patience\r\n\r\nLe chocolat fond, l’émulsion se forme, puis le froid fait prendre la mousse. En modèle simplifié, la température de refroidissement peut s’écrire $T(t)=T_{\\text{frigo}}+(T_0-T_{\\text{frigo}})e^{-kt}$. On ne va pas sortir le chronomètre : la formule décrit simplement pourquoi un gâteau bien froid glace plus régulièrement.\r\n\r\nL’énergie thermique nécessaire à refroidir une masse $m$ est approximativement $Q=mc\\Delta T$. Un grand gâteau met donc plus longtemps à perdre sa chaleur qu’une petite cuillerée de mousse. La patience est un ingrédient, même si elle ne figure pas sur la liste de courses.\r\n\r\n## La recette en un clin d’œil\r\n\r\n```mermaid\r\npie showData\r\n  title Répartition indicative du temps actif\r\n  \"Biscuit et base\" : 25\r\n  \"Mousse\" : 30\r\n  \"Glaçage\" : 20\r\n  \"Montage et décoration\" : 25\r\n```\r\n\r\n| Moment | Action | Repère utile | Peut-on anticiper ? |\r\n|---|---|---|:---:|\r\n| J-1 matin | Cuire le biscuit | 170 °C, 16–18 min | Oui |\r\n| J-1 matin | Préparer le croustillant | Chocolat juste fondu | Oui |\r\n| J-1 après-midi | Monter la mousse | Crème au bec souple | Oui |\r\n| J-1 soir | Congeler le gâteau | 6 h minimum | Oui, toute la nuit |\r\n| Jour J | Glacer et décorer | Glaçage à 32–34 °C | À faire le jour même |\r\n| Jour J | Déguster | Couteau chaud | Sans attendre ! |\r\n\r\n## Diagnostic de pâtissier en chaussettes\r\n\r\n### Le glaçage est mat\r\n\r\nIl était peut-être trop froid, ou le gâteau n’était pas assez congelé. Réchauffez très doucement le glaçage et vérifiez sa température. Ne le faites pas bouillir : le chocolat n’aime pas les bains chauds interminables.\r\n\r\n### La mousse est granuleuse\r\n\r\nLe chocolat a pu être trop chaud au contact de la crème, ou trop froid et déjà épaissi. Laissez les deux préparations se rapprocher de la même température avant de les mélanger. Une émulsion réussie est lisse avant même l’arrivée de la crème montée.\r\n\r\n### La base s’effrite à la découpe\r\n\r\nElle n’a peut-être pas assez refroidi, ou le couteau est trop froid. Passez la lame sous l’eau chaude et essuyez-la après chaque part. Le croustillant doit rester solide, pas devenir un chantier archéologique.\r\n\r\n### Le gâteau colle au cercle\r\n\r\nUne bande de rhodoïd change la vie. Sinon, passez rapidement un torchon tiède autour du cercle et soulevez doucement. Pas de grand coup de théâtre : juste une main calme.\r\n\r\n## Variantes pour les jours inspirés\r\n\r\n- **Version orange :** ajoutez le zeste d’une orange bio dans la mousse et quelques dés confits dans la base.\r\n- **Version café :** dissolvez une cuillère à café d’expresso soluble dans le lait chaud.\r\n- **Version praliné :** remplacez 30 g de chocolat de la base par 30 g de praliné.\r\n- **Version sans noisette :** utilisez des graines de courge torréfiées ou davantage de biscuits.\r\n- **Version fruitée :** glissez une fine couche de confit de framboise sur le biscuit, sous le croustillant.\r\n- **Version mini :** montez la recette dans des cercles individuels et réduisez le temps de décongélation.\r\n\r\nLes substitutions changent parfois la texture. Notez vos essais : un carnet de cuisine est un laboratoire où les « ratés » deviennent des découvertes avec un bon nom.\r\n\r\n## Liste de vérification avant le grand « miam »\r\n\r\n- [x] Tous les ingrédients sont pesés et prêts.\r\n- [x] Le biscuit est froid avant de recevoir le croustillant.\r\n- [x] La mousse a reposé suffisamment longtemps.\r\n- [ ] Le glaçage est à la bonne température.\r\n- [ ] Le plat de service attend à proximité.\r\n- [ ] Quelqu’un a été chargé de préparer le café.\r\n\r\n## Le service : roulement de tambour\r\n\r\nSortez le gâteau du réfrigérateur **15 à 20 minutes** avant de le couper. La mousse sera plus souple et les arômes du chocolat plus présents. Servez une part avec quelques fruits acidulés, un café ou un thé noir. Puis observez le silence soudain autour de la table : c’est souvent le meilleur compliment.\r\n\r\nSi vous préparez ce dessert pour une fête, vous pouvez ajouter une petite pancarte : *« Attention, croustillant susceptible de provoquer des secondes parts. »* Les restes se conservent 48 heures au réfrigérateur, sous cloche. Le gâteau supporte aussi la congélation sans glaçage ; décongelez-le lentement au réfrigérateur.\r\n\r\n> **Dernière consigne :** partagez les parts généreusement, mais gardez la plus belle miette croustillante pour la personne qui a fait la vaisselle. C’est une règle ancienne, écrite dans le grand livre imaginaire des desserts heureux.\r\n\r\n### Mini lexique gourmand\r\n\r\n- **Émulsion :** mélange stable d’ingrédients qui ne se réunissent pas spontanément, comme le chocolat et le liquide.\r\n- **Bec souple :** pointe de crème fouettée qui retombe légèrement quand on retire le fouet.\r\n- **Tempérer :** ramener doucement une préparation à une température donnée.\r\n- **Napper :** couvrir uniformément une surface d’une préparation fluide.\r\n- **Torréfier :** chauffer à sec pour intensifier le parfum des fruits secs.\r\n\r\n### Références et images\r\n\r\nLes photos de cette démonstration sont chargées depuis Unsplash et restent facultatives pour suivre la recette. Elles sont proposées sous la [licence Unsplash](https://unsplash.com/license), qui autorise leur usage gratuit selon ses conditions. Voir aussi la [FAQ officielle sur les usages personnels et commerciaux](https://help.unsplash.com/en/articles/2612315-can-i-use-unsplash-images-for-personal-or-commercial-projects). Les URLs utilisées ci-dessus sont des exemples de recherche et d’illustration ; remplacez-les par vos propres images locales pour un document autonome.\r\n\r\n---\r\n\r\n**Fin de la recette — début des applaudissements, des miettes et du bonheur chocolaté.**\r\n";
 let tm;
 /* ============ Barre d'état ============ */
 const msg=$('msg'),sDoc=$('s-doc'),sPos=$('s-pos'),sSel=$('s-sel'),sFile=$('s-file');
 let base='Prêt',msgT,stT,raf=0;
 let documents=[],currentDocument='';
+let localAssetMap=new Map(),localAssetUrls=[];
 function persistDocuments(){try{localStorage.setItem(TABS_KEY,JSON.stringify({current:currentDocument,documents}))}catch(e){}}
-function updateFileStatus(){const d=documents.find(x=>x.id===currentDocument);sFile.textContent=d?'['+d.name+'] · Enregistré dans ce navigateur':'';sFile.title=d?d.name:''}
+function updateFileStatus(){const d=documents.find(x=>x.id===currentDocument),dirty=d&&d.content!==d.savedContent;sFile.textContent=d?'['+d.name+'] · '+(dirty?'Modifications à enregistrer':'Enregistré dans ce navigateur'):'';sFile.title=d?d.name:''}
 function saveCurrentDocument(){const d=documents.find(x=>x.id===currentDocument);if(d){d.content=src.value;persistDocuments();updateFileStatus()}}
+function markCurrentDocumentSaved(){const d=documents.find(x=>x.id===currentDocument);if(d){d.content=src.value;d.savedContent=src.value;persistDocuments();updateFileStatus()}}
 function say(t){clearTimeout(msgT);msg.textContent=t;msg.title=t;msg.classList.add('hl');msgT=setTimeout(()=>{msg.classList.remove('hl');msg.textContent=base;msg.title=''},7000)}
 function flash(b,ok=true){   /* coche verte (ou croix rouge) superposée au bouton pendant 1,5 s */
   clearTimeout(b._ft);const old=b.querySelector('.fb');if(old)old.remove();
@@ -854,7 +876,31 @@ function checkMono(){   /* le gras/italique de la couche colorée ne doit pas d�
 function later(){paintHl();updateStatus();clearTimeout(tm);tm=setTimeout(saved,300)}
 let H=[],hi=0,last='',ht,dirtyPre=false,mj=null,tt;
 const isTyping=e=>!!(e&&e.inputType&&/^(insertText|insertCompositionText|deleteContent|deleteWord)/.test(e.inputType));
-function render(){pre.innerHTML=md2html(src.value);dirtyPre=false;pre.querySelectorAll('img').forEach(img=>img.addEventListener('load',()=>requestAnimationFrame(()=>sync(lastSync,lastSync===src?right:src)),{once:true}));typeset();renderDiagrams(pre)}
+function localAssetKey(value){
+  let path=String(value||'').split(/[?#]/,1)[0].replace(/\\/g,'/');
+  try{path=decodeURIComponent(path)}catch(e){}
+  const parts=[];for(const part of path.split('/')){if(!part||part==='.')continue;if(part==='..')parts.pop();else parts.push(part.toLowerCase())}
+  return parts.join('/');
+}
+function applyLocalAssets(){
+  if(!localAssetMap.size)return 0;
+  let matched=0;
+  pre.querySelectorAll('img').forEach(img=>{
+    const raw=img.dataset.localAssetPath||img.getAttribute('src')||'';
+    if(!raw||/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(raw))return;
+    const key=localAssetKey(raw);if(!key)return;
+    const hit=[...localAssetMap].find(([path])=>path===key||path.endsWith('/'+key));
+    if(!hit)return;
+    img.dataset.localAssetPath=raw;img.setAttribute('src',hit[1]);matched++;
+  });
+  return matched;
+}
+function localAssetUrl(value){
+  const raw=String(value||'');if(!raw||/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(raw))return raw;
+  const key=localAssetKey(raw),hit=[...localAssetMap].find(([path])=>path===key||path.endsWith('/'+key));
+  return hit?hit[1]:raw;
+}
+function render(){pre.innerHTML=md2html(src.value);dirtyPre=false;pre.querySelectorAll('img').forEach(img=>img.addEventListener('load',()=>requestAnimationFrame(()=>sync(lastSync,lastSync===src?right:src)),{once:true}));applyLocalAssets();typeset();renderDiagrams(pre)}
 function typeset(){
   if(!pre.querySelector('.math'))return;
   clearTimeout(tt);tt=setTimeout(()=>{
@@ -903,8 +949,8 @@ pre.addEventListener('click',e=>{
   const a=e.target.closest('a');if(a&&(e.ctrlKey||e.metaKey))window.open(a.href,'_blank','noopener')});
 function load(t,keep){src.value=t;render();paintHl();if(keep)track(t,false);else{H=[{md:t,c:caret()}];hi=0;last=t}saved()}
 let initialTabs;try{initialTabs=JSON.parse(localStorage.getItem(TABS_KEY)||'null')}catch(e){}
-if(initialTabs&&Array.isArray(initialTabs.documents)&&initialTabs.documents.length){documents=initialTabs.documents.filter(x=>x&&x.id&&typeof x.content==='string'&&typeof x.name==='string');currentDocument=documents.some(x=>x.id===initialTabs.current)?initialTabs.current:documents[0]?.id}
-if(!documents.length){let init;try{init=localStorage.getItem(KEY)}catch(e){}documents=[{id:'doc-'+Date.now(),name:'Sans titre.md',content:init!=null?init:DEMO}];currentDocument=documents[0].id}
+if(initialTabs&&Array.isArray(initialTabs.documents)&&initialTabs.documents.length){documents=initialTabs.documents.filter(x=>x&&x.id&&typeof x.content==='string'&&typeof x.name==='string').map(x=>({...x,savedContent:typeof x.savedContent==='string'?x.savedContent:x.content}));currentDocument=documents.some(x=>x.id===initialTabs.current)?initialTabs.current:documents[0]?.id}
+if(!documents.length){let init;try{init=localStorage.getItem(KEY)}catch(e){}const content=init!=null?init:DEMO;documents=[{id:'doc-'+Date.now(),name:'Sans titre.md',content,savedContent:content}];currentDocument=documents[0].id}
 const firstDocument=documents.find(x=>x.id===currentDocument);load(firstDocument?.content||'',false);updateFileStatus();
 
 /* Défilement synchronisé avec des repères d’images : les images hautes correspondent à leur ligne source. */
@@ -948,8 +994,10 @@ const IC={
  hr:S('<path d="M3 12h18"/>'),
   info:S('<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01" stroke-width="3"/>'),
   swap:S('<path d="M7 7h13M16 3l4 4-4 4M17 17H4M8 13l-4 4 4 4"/>'),
- word:S('<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/><path d="M12 14h5m-5 3h5"/>'),
- docs:S('<path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M8 8h8M8 12h8M8 16h5"/>'),
+ word:S(T(1,7.5,8,'HTML','textLength="22" lengthAdjust="spacingAndGlyphs"')+'<path d="M16 12v-1a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/><rect x="9" y="10" width="12" height="13" rx="2"/><path d="M12 15h6m-6 4h6"/>'),
+ docs:S('<rect x="2.5" y="7" width="10" height="13" rx="1" fill="var(--pane)"/><path d="M5 11h5"/> <rect x="6.5" y="4" width="10" height="13" rx="1" fill="var(--pane)"/><path d="M9 8h5"/> <rect x="11" y="7" width="10.5" height="14" rx="1" fill="var(--pane)"/><path d="M13.5 11h5.5"/>'),
+ newDoc:S('<path d="M6 3h8l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M12 12v6m-3-3h6"/>'),
+ demo:S('<circle cx="12" cy="10" r="6.5"/><path d="M12 3.5v13M5.5 10h13M7.4 5.4l9.2 9.2m0-9.2-9.2 9.2M12 16.5 7.5 21m4.5-4.5 4.5 4.5M6.5 21h11"/><rect x="11" y="1.5" width="2" height="2" rx=".4"/><rect x="2.8" y="9" width="2" height="2" rx=".4"/><rect x="19.2" y="9" width="2" height="2" rx=".4"/><rect x="11" y="16.5" width="2" height="2" rx=".4"/>'),
  open:S('<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>'),
  save:S('<path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M8 3v5h8V3"/><path d="M7 21v-8h10v8"/>'),
  copy:S('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>'),
@@ -1192,25 +1240,34 @@ document.addEventListener('keydown',e=>{if(e.key=='Escape'&&!about.hidden){e.pre
 
 /* Fichiers */
 $('open').onclick=()=>$('file').click();
-$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{saveCurrentDocument();const id='doc-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);documents.push({id,name:f.name,content:String(r.result)});currentDocument=id;load(String(r.result),false);persistDocuments();renderDocumentPanel();updateFileStatus();updateStatus();flash($('open'));say('Fichier ouvert : '+f.name)};r.readAsText(f);e.target.value=''};
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{saveCurrentDocument();const content=String(r.result),id='doc-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);documents.push({id,name:f.name,content,savedContent:content});currentDocument=id;load(content,false);persistDocuments();renderDocumentPanel();updateFileStatus();updateStatus();flash($('open'));say('Fichier ouvert : '+f.name)};r.readAsText(f);e.target.value=''};
+$('assets').onchange=e=>{
+  const files=[...e.target.files];if(!files.length)return;
+  localAssetUrls.forEach(url=>URL.revokeObjectURL(url));localAssetMap=new Map();localAssetUrls=[];
+  files.forEach(file=>{const key=localAssetKey(file.webkitRelativePath||file.name),url=URL.createObjectURL(file);if(key){localAssetMap.set(key,url);localAssetUrls.push(url)}else URL.revokeObjectURL(url)});
+  const count=applyLocalAssets();say(count?'Dossier associé : '+count+' image'+(count===1?' locale affichée':'s locales affichées')+'.':'Dossier associé, mais aucune image du document ne correspond aux chemins trouvés.');e.target.value='';
+};
 $('save').onclick=async()=>{
   const filename=documents.find(d=>d.id===currentDocument)?.name||'document.md';
   let d=null;try{d=window.claude?await window.claude.use('downloads'):null}catch(e){}
-  if(d){try{await d.save({filename,data:src.value});flash($('save'));say('Fichier enregistré')}catch(e){if(!e||e.code!='declined'){flash($('save'),false);say('Enregistrement impossible ici')}}return}
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([src.value],{type:'text/markdown'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);flash($('save'));say('Téléchargement de '+filename+' lancé')};
+  if(d){try{await d.save({filename,data:src.value});markCurrentDocumentSaved();flash($('save'));say('Fichier enregistré')}catch(e){if(!e||e.code!='declined'){flash($('save'),false);say('Enregistrement impossible ici')}}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([src.value],{type:'text/markdown'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);markCurrentDocumentSaved();flash($('save'));say('Téléchargement de '+filename+' lancé')};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(src.value)}catch(e){const s=src.selectionStart,t=src.selectionEnd;src.select();document.execCommand('copy');src.setSelectionRange(s,t)}flash($('copy'));say('Markdown copié dans le presse-papiers')};
 
 /* Documents persistants dans le navigateur */
 const docsPanel=$('docs-panel'),docsButton=$('docs');
-function makeDocument(name,content){saveCurrentDocument();const id='doc-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);documents.push({id,name,content});currentDocument=id;load(content,false);persistDocuments();renderDocumentPanel();updateFileStatus();updateStatus();docsPanel.hidden=true}
+function makeDocument(name,content){saveCurrentDocument();const id='doc-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);documents.push({id,name,content,savedContent:content});currentDocument=id;load(content,false);persistDocuments();renderDocumentPanel();updateFileStatus();updateStatus();docsPanel.hidden=true}
 function renderDocumentPanel(){
   docsPanel.replaceChildren();
   const actions=document.createElement('div');actions.className='docs-actions';
-  for(const [label,content] of [['Nouveau',''],['Démo',DEMO]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>makeDocument(label==='Démo'?'Recette chocolat.md':'Sans titre.md',content);actions.append(b)}
+  const actionButton=(icon,label,run)=>{const b=document.createElement('button');b.type='button';b.innerHTML=icon;b.title=label;b.setAttribute('aria-label',label);b.onclick=run;actions.append(b)};
+  actionButton(IC.newDoc,'Nouveau document',()=>makeDocument('Sans titre.md',''));
+  actionButton(IC.demo,'Ouvrir la démo : recette au chocolat',()=>makeDocument('Recette chocolat.md',DEMO));
+  const assets=document.createElement('button');assets.type='button';assets.className='assets-button';assets.title='Associer le dossier des images locales';assets.setAttribute('aria-label','Dossier images');assets.innerHTML='<span class="assets-icons">'+IC.open+IC.img+'</span>';assets.onclick=()=>$('assets').click();actions.append(assets);
   docsPanel.append(actions);
   documents.forEach(doc=>{const row=document.createElement('div');row.className='doc-row'+(doc.id===currentDocument?' current':'');
     const select=document.createElement('button');select.type='button';select.className='doc-select';select.textContent=doc.name;select.title=doc.name;select.onclick=()=>{saveCurrentDocument();currentDocument=doc.id;load(doc.content,false);persistDocuments();updateFileStatus();docsPanel.hidden=true};
-    const close=document.createElement('button');close.type='button';close.className='doc-close';close.textContent='×';close.title='Fermer '+doc.name;close.setAttribute('aria-label',close.title);close.onclick=()=>{const index=documents.indexOf(doc),wasCurrent=doc.id===currentDocument;if(wasCurrent)saveCurrentDocument();documents.splice(index,1);if(!documents.length)documents.push({id:'doc-'+Date.now(),name:'Sans titre.md',content:''});if(wasCurrent){const next=documents[Math.max(0,index-1)];currentDocument=next.id;load(next.content,false)}persistDocuments();renderDocumentPanel();updateFileStatus()};row.append(select,close);docsPanel.append(row)
+    const close=document.createElement('button');close.type='button';close.className='doc-close';close.textContent='×';close.title='Fermer '+doc.name;close.setAttribute('aria-label',close.title);close.onclick=()=>{const index=documents.indexOf(doc),wasCurrent=doc.id===currentDocument;if(wasCurrent)saveCurrentDocument();if(doc.content!==doc.savedContent&&!window.confirm('« '+doc.name+' » contient des modifications qui ne sont pas enregistrées dans un fichier. Le fermer quand même ?'))return;documents.splice(index,1);if(!documents.length)documents.push({id:'doc-'+Date.now(),name:'Sans titre.md',content:'',savedContent:''});if(wasCurrent){const next=documents[Math.max(0,index-1)];currentDocument=next.id;load(next.content,false)}persistDocuments();renderDocumentPanel();updateFileStatus()};row.append(select,close);docsPanel.append(row)
   });
 }
 docsButton.onclick=()=>{renderDocumentPanel();docsPanel.hidden=!docsPanel.hidden};
@@ -1237,7 +1294,7 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(checkMono);
 /* Miroitier — Copyright (C) 2026 Adrien LANGLOIS */
 function showEditor(dialog,initial,onApply){
   return new Promise(resolve=>{
-    const controls=()=>[...dialog.querySelectorAll('input,textarea,select,button')];
+    const controls=()=>[...dialog.querySelectorAll('input,textarea,select,button')].filter(el=>!el.disabled&&!el.hidden);
     const areas=[document.querySelector('header'),$('tbar'),document.querySelector('main'),$('sb')];
     const close=value=>{
       dialog.hidden=true;
@@ -1257,6 +1314,7 @@ function showEditor(dialog,initial,onApply){
       const value=onApply();
       if(value!=null)close(value);
     };
+    dialog.querySelectorAll('[data-result]').forEach(button=>button.onclick=()=>close({action:button.dataset.result}));
     dialog.querySelector('[data-cancel]').onclick=()=>close(null);
     dialog.onmousedown=e=>{if(e.target===dialog){e.preventDefault();close(null)}};
     dialog.addEventListener('keydown',keys);
@@ -1268,6 +1326,7 @@ function showEditor(dialog,initial,onApply){
 
 const imageEditor=$('image-editor'),imagePreview=$('image-preview'),imagePresets=$('image-presets');
 const imageFields=Object.fromEntries(['src','alt','width','height','style'].map(k=>[k,$('image-'+k)]));
+const imageLink=$('image-link'),imageLinkRow=$('image-link-row'),imageFollowLink=$('image-follow-link');
 const imageExamples=[
   ['Cadre fin','border: 1px solid currentColor;'],
   ['Coins arrondis','border-radius: 10px;'],
@@ -1309,6 +1368,8 @@ function previewImage(original){
     imagePreview.textContent=imageFields.src.value.trim()?'Adresse non prise en charge.':'L’aperçu apparaît lorsque tu saisis une adresse.';
     return;
   }
+  const resolved=localAssetUrl(image.getAttribute('src'));
+  if(resolved!==image.getAttribute('src'))image.setAttribute('src',resolved);
   image.removeAttribute('id');
   image.addEventListener('error',()=>{if(image.isConnected)imagePreview.textContent='Impossible de charger cette image.'});
   imagePreview.append(image);
@@ -1327,6 +1388,16 @@ async function editHtmlImage(pane,selectedImage=null){
   const original=target?.html||(image?(image.dataset.imageHtml||image.outerHTML):'');
   const attributes=original?htmlImage(original):null;
   for(const [name,input] of Object.entries(imageFields))input.value=attributes?.getAttribute(name)||'';
+  const anchor=image?.closest('a');
+  imageLink.value=anchor?.getAttribute('href')||'';
+  imageLinkRow.hidden=editingSource;
+  imageEditor.querySelectorAll('[data-result]').forEach(button=>button.hidden=editingSource||!image);
+  imageFollowLink.hidden=editingSource||!image;
+  const validLink=href=>!/^\s*(?:javascript|data|vbscript):/i.test(href);
+  imageFollowLink.disabled=!imageLink.value.trim()||!validLink(imageLink.value);
+  imageLink.setCustomValidity('');
+  imageLink.oninput=()=>{imageFollowLink.disabled=!imageLink.value.trim()||!validLink(imageLink.value);imageLink.setCustomValidity('')};
+  imageFollowLink.onclick=()=>{const href=imageLink.value.trim();if(href&&validLink(href))window.open(href,'_blank','noopener,noreferrer')};
   if(!original)imageFields.alt.value=editingSource?src.value.slice(target.start,target.end):String(selection);
   imagePresets.value='';
   const sourceUrl=imageFields.src;
@@ -1344,8 +1415,9 @@ async function editHtmlImage(pane,selectedImage=null){
   };
   const resultPromise=showEditor(imageEditor,sourceUrl,()=>{
     const html=imageMarkup(original);
+    imageLink.setCustomValidity(validLink(imageLink.value.trim())?'':'Ce type d’adresse de lien n’est pas autorisé.');
     sourceUrl.setCustomValidity(htmlImage(html).hasAttribute('src')?'':'Saisis une adresse d’image valide.');
-    if(!sourceUrl.reportValidity()||!imageFields.width.reportValidity()||!imageFields.height.reportValidity())return null;
+    if(!sourceUrl.reportValidity()||!imageFields.width.reportValidity()||!imageFields.height.reportValidity()||!imageLink.reportValidity())return null;
     return html;
   });
   previewImage(original);
@@ -1360,10 +1432,24 @@ async function editHtmlImage(pane,selectedImage=null){
   pre.focus();
   if(range){selection.removeAllRanges();selection.addRange(range)}
   if(result==null)return;
-  const replacement=htmlImage(result);
-  replacement.dataset.imageHtml=result;
-  if(image)image.replaceWith(replacement);
-  else if(range){range.deleteContents();range.insertNode(replacement)}
+  const action=result&&typeof result==='object'?result.action:'';
+  if(action==='delete-image'){
+    const parent=image?.parentNode,anchor=image?.closest('a');image?.remove();
+    if(anchor){if(anchor.textContent.trim()||anchor.querySelector('img')){while(anchor.firstChild)anchor.parentNode.insertBefore(anchor.firstChild,anchor);anchor.remove()}else anchor.remove()}
+    clickedImage=null;pre.dispatchEvent(new Event('input'));return;
+  }
+  const html=typeof result==='string'?result:imageMarkup(original),replacement=htmlImage(html),href=action==='remove-link'?'':imageLink.value.trim();
+  replacement.dataset.imageHtml=html;
+  if(image){
+    const currentAnchor=image.closest('a');
+    if(href){
+      if(currentAnchor){currentAnchor.setAttribute('href',href);image.replaceWith(replacement)}
+      else{const link=document.createElement('a');link.setAttribute('href',href);link.append(replacement);image.replaceWith(link)}
+    }
+    else{image.replaceWith(replacement);if(currentAnchor){while(currentAnchor.firstChild)currentAnchor.parentNode.insertBefore(currentAnchor.firstChild,currentAnchor);currentAnchor.remove()}}
+  }
+  else if(range){range.deleteContents();if(href){const link=document.createElement('a');link.setAttribute('href',href);link.append(replacement);range.insertNode(link)}else range.insertNode(replacement)}
+  else if(href){const link=document.createElement('a');link.setAttribute('href',href);link.append(replacement);pre.append(link)}
   else pre.append(replacement);
   clickedImage=replacement;
   selection.collapse(replacement.parentNode,[...replacement.parentNode.childNodes].indexOf(replacement)+1);

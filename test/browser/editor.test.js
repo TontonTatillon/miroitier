@@ -43,6 +43,12 @@ test('la page se charge sans erreur et la barre d\'outils est complète', () => 
   for (const a of ['undo', 'redo', 'h1', 'h2', 'h3', 'h4', 'ul', 'ol', 'task', 'q', 'pre', 'a', 'img', 'imgHtml', 'tbl', 'hr']) assert.equal(await p.locator(`[data-a=${a}]`).count(), 1, a);
   assert.match(await p.getAttribute('link[rel=icon]', 'href'), /^data:image\/svg\+xml,/);
   assert.equal(await p.locator('#tbar').isHidden(), true, 'barre de tableau masquée hors tableau');
+  assert.equal(await p.locator('#word svg text').textContent(), 'HTML', 'l’icône Word indique le format HTML copié');
+  await p.click('#docs');
+  assert.equal(await p.getByRole('button', { name: 'Dossier images' }).locator('svg').count(), 2, 'le bouton associe le dossier et les images');
+  assert.equal(await p.locator('#docs svg rect[fill="var(--pane)"]').count(), 3, 'l’icône des documents montre trois fichiers opaques');
+  assert.equal(await p.getByRole('button', { name: 'Nouveau document' }).locator('svg').count(), 1);
+  assert.equal(await p.getByRole('button', { name: 'Ouvrir la démo : recette au chocolat' }).locator('svg').count(), 1);
 }));
 
 test('document de référence : rendu complet et synchronisé', () => withPage(async (p) => {
@@ -345,6 +351,50 @@ test('image HTML : aperçu, insertion en HTML et modification depuis le rendu', 
   await p.click('#image-editor [data-apply]');
   assert.match(await getMd(p), /width="70"/);
   await synced(p);
+}));
+
+test('images locales relatives : association d’un dossier, aperçu et conservation des chemins Markdown', () => withPage(async (p) => {
+  const md = '<a href="https://example.test/"><img src="media/capture.gif" alt="Capture" width="320"></a>\n\n![Logo](media/logo.gif)';
+  await setMd(p, md);
+  await p.click('#docs');
+  await p.getByRole('button', { name: 'Dossier images' }).click();
+  await p.setInputFiles('#assets', path.resolve(__dirname, '../fixtures/local-images'));
+  await p.waitForFunction(() => [...document.querySelectorAll('#pre img')].length === 2 && [...document.querySelectorAll('#pre img')].every(img => img.complete && img.naturalWidth === 1));
+  await p.locator('#pre a img').dblclick();
+  await p.waitForFunction(() => document.querySelector('#image-preview img')?.complete && document.querySelector('#image-preview img')?.naturalWidth === 1);
+  assert.equal(await p.inputValue('#image-src'), 'media/capture.gif');
+  await p.click('#image-editor [data-cancel]');
+  const result = await p.evaluate(() => ({
+    sources: [...document.querySelectorAll('#pre img')].map(img => img.getAttribute('src')),
+    markdown: html2md(pre),
+  }));
+  assert.ok(result.sources.every(src => src.startsWith('blob:')));
+  assert.match(result.markdown, /src="media\/capture\.gif"/);
+  assert.ok(result.markdown.includes('![Logo](media/logo.gif)'));
+}));
+
+test('image liée : double-clic pour modifier ou suivre le lien, retirer le lien ou supprimer l’image', () => withPage(async (p) => {
+  await setMd(p, '<a href="https://old.example.test/"><img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="Vignette"></a>');
+  await p.locator('#pre a img').dblclick();
+  assert.equal(await p.inputValue('#image-link'), 'https://old.example.test/');
+  await p.fill('#image-link', 'https://new.example.test/page');
+  await p.waitForFunction(() => document.getElementById('image-preview').querySelector('img')?.naturalWidth === 1);
+  await p.evaluate(() => { window.open = (url) => { window.__openedLink = url; return null; }; });
+  await p.click('#image-follow-link');
+  assert.equal(await p.evaluate(() => window.__openedLink), 'https://new.example.test/page');
+  await p.click('#image-editor [data-apply]');
+  assert.equal(await p.locator('#pre a').getAttribute('href'), 'https://new.example.test/page');
+  assert.match(await getMd(p), /https:\/\/new\.example\.test\/page/);
+
+  await p.locator('#pre a img').dblclick();
+  await p.click('#image-editor [data-result="remove-link"]');
+  assert.equal(await p.locator('#pre a img').count(), 0);
+  assert.equal(await p.locator('#pre img').count(), 1, 'l’image reste après le retrait du lien');
+  assert.doesNotMatch(await getMd(p), /https:\/\/new\.example\.test\/page/);
+
+  await p.locator('#pre img').dblclick();
+  await p.click('#image-editor [data-result="delete-image"]');
+  assert.equal(await p.locator('#pre img').count(), 0);
 }));
 
 test('Mermaid : rendu hors ligne et édition du code depuis le crayon', () => withPage(async (p) => {

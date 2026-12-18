@@ -25,6 +25,7 @@ applyTheme();
   <div class="tb" id="tb"></div><span class="sp"></span><div class="tb" id="fb"></div>
   <div id="docs-panel" hidden aria-label="Documents ouverts"></div>
   <input type="file" id="file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
+  <input type="file" id="assets" webkitdirectory directory multiple hidden>
 </header>
 <div id="tbar" class="tb" hidden aria-label="Édition du tableau"></div>
 <main>
@@ -60,10 +61,11 @@ applyTheme();
   <div class="btns"><button id="dok">OK</button><button id="dcancel">Annuler</button><button id="drm">Retirer le lien</button></div>
 </div></div>
 <div id="image-editor" class="editor-modal" hidden role="dialog" aria-modal="true" aria-labelledby="image-title"><div class="box">
-  <h3 id="image-title">Image HTML</h3>
+  <h3 id="image-title">Image et lien</h3>
   <div class="editor-grid">
     <div>
       <label>Adresse de l’image<input id="image-src" autocomplete="off" placeholder="images/photo.jpg" required></label>
+      <label id="image-link-row">Lien associé (facultatif)<input id="image-link" autocomplete="off" placeholder="https://…"></label>
       <label>Texte alternatif<input id="image-alt"></label>
       <div class="image-dimensions">
         <label>Largeur (px)<input id="image-width" type="number" min="1" step="1" inputmode="numeric"></label>
@@ -74,7 +76,13 @@ applyTheme();
     </div>
     <div class="editor-preview" role="region" aria-label="Aperçu de l’image" id="image-preview"></div>
   </div>
-  <div class="btns"><button type="button" data-cancel>Annuler</button><button type="button" data-apply>Appliquer</button></div>
+  <div class="btns image-actions">
+    <button type="button" id="image-follow-link">Suivre le lien</button>
+    <button type="button" data-result="remove-link">Retirer le lien</button>
+    <button type="button" data-result="delete-image">Supprimer l’image</button>
+    <span class="sp"></span>
+    <button type="button" data-cancel>Annuler</button><button type="button" data-apply>Appliquer</button>
+  </div>
 </div></div>
 <div id="diagram-editor" class="editor-modal" hidden role="dialog" aria-modal="true" aria-labelledby="diagram-title"><div class="box">
   <h3 id="diagram-title">Modifier le diagramme Mermaid</h3>
