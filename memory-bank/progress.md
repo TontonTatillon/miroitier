@@ -37,5 +37,5 @@
 ## Limites de transfert
 
 - `archives/` et `test-results/` sont exclus/ignorés ; leur contenu local n'est pas livré à un autre agent via Git.
-- Les modules de test peuvent exister localement sous `test-results/node_modules-avant-npm-ci-2026-12-17`. Vérifier avant toute installation, et ne pas modifier `package.json` ou `package-lock.json` sans nécessité.
+- Sur un autre PC, exécuter `npm ci` à la racine du dépôt pour installer les dépendances listées dans `package-lock.json` (si elles ne sont pas déjà installées). La copie locale `test-results/node_modules-avant-npm-ci-2026-12-17` n'est pas transférée ; ne pas versionner `test-results/` ni modifier les fichiers de dépendances sans nécessité.
 - Ne pas considérer les anciens résultats ou un résumé d'archive comme preuve d'un état de code plus récent que les commits.
