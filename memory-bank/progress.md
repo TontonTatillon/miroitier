@@ -1,28 +1,28 @@
 # Avancement du projet
 
 - Actualisé : 2026-12-18
-- Jalon actuel : stabilisation des améliorations locales après la version publiée 1.1.0
-- État global : livrable de base disponible ; améliorations récentes présentes dans l'arbre local mais non committées
+- Jalon actuel : améliorations de l'éditeur et continuité multi-IA synchronisées sur `main`
+- État global : commit `ef73c5a` poussé ; validation finale des changements récents à effectuer
 
 ## Fonctionnalités validées
 
-- Conversion Markdown/rendu et interactions principales : suite complète connue à 62 tests unitaires et 33 tests navigateur réussis avant les modifications les plus récentes.
-- Association d'images locales et édition des liens sur les images : tests navigateur et contrôle avec les vraies images effectués avant les derniers changements d'icônes et de confirmation.
-- Build du HTML autonome : réussi le 18 décembre 2026 après les dernières modifications de code.
+- Build autonome : `node build.mjs` a réussi après les changements de code.
+- Association d'images locales et édition des liens sur les images : tests navigateur et contrôle avec les vraies images effectués avant les derniers ajustements visuels et de confirmation.
+- Suite complète connue avant les derniers changements : 62 tests unitaires et 33 tests navigateur réussis. Ces résultats ne valident pas les changements plus récents.
 
 ## En cours
 
-- T-001 Vérifier les dernières modifications locales — critère : `npm test` passe sur l'état courant ; confirmation vérifiée sur annulation, fermeture, document inchangé et contenu modifié avant le délai d'autosauvegarde.
+- T-001 Vérifier les changements du commit `ef73c5a` — critère : `npm test` réussit ; les chemins annuler/confirmer et fermer sans modification ont été vérifiés.
 
 ## À faire (priorité décroissante)
 
-- Après T-001, examiner les résultats avec le propriétaire et attendre son instruction avant commit ou push.
+- Après T-001, traiter tout échec constaté et actualiser cette passation.
 - Confirmer la matrice de navigateurs officiellement supportés avant de l'inscrire comme exigence.
 
 ## Anomalies et risques
 
-- T-002 Les derniers changements de confirmation et d'icône n'ont pas encore été couverts par la suite complète ; ne pas les déclarer validés par les résultats précédents.
-- Les changements locaux ne sont pas disponibles sur d'autres machines tant qu'ils ne sont pas transférés par un canal autorisé.
+- T-002 La demande de confirmation et les dernières icônes n'ont pas encore été vérifiées par la suite complète ; ne pas les déclarer validées par des résultats antérieurs.
+- Les fichiers ignorés, notamment `archives/`, ne sont pas transmis par Git.
 
 ## Références
 

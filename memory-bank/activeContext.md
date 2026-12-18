@@ -1,36 +1,32 @@
 # Contexte actif et point de reprise
 
-- Actualisé : 2026-12-18 13:22 Europe/Paris
+- Actualisé : 2026-12-18 13:27 Europe/Paris
 - Branche : `main`
-- Commit de base observé : `36927ea8d99b077cb965282a73864be03cb789c6bbffd8133d52e03b23dd94dd`
-- État du dépôt : changements non committés ; `main` et `origin/main` étaient à égalité lors de l'audit
-- Dernière tâche : appliquer la méthodologie Modele_IA_Niveau2 au dépôt existant sans déplacer le code
+- Commit de base observé : `ef73c5a` (`Améliorer l’édition des images et le suivi du projet`)
+- État : synchronisation de ce commit sur `origin/main` confirmée ; la présente mise à jour de passation est à synchroniser
+- Dernière tâche : synchroniser avec GitHub les améliorations produit et l'adaptation à Modele_IA_Niveau2
 
 ## Changements réalisés
 
-- Ajout du point d'entrée agents, de l'architecture, du journal non publié et des six documents de mémoire.
-- Mise à jour du README avec les références de démarrage et les fonctions actuellement disponibles ; le dossier `archives/` demeure ignoré et non suivi.
-- Des modifications produit préexistantes restent non committées dans `src/`, `dist/` et les tests : images locales relatives, édition de liens sur les images, ajustements d'icônes et confirmation de fermeture en cas de modifications non exportées.
+- Commit `ef73c5a` poussé sur `origin/main` : images locales relatives, édition des liens sur les images, demande de confirmation avant fermeture, amélioration des icônes et documents de continuité IA.
+- Les fichiers du projet sont dans le commit ; le dossier local `archives/` reste ignoré par Git et n'a pas été ajouté.
 
 ## Vérifications
 
-- `git status --short --branch`, HEAD, branche et divergence locale/distante examinés.
-- `package.json`, `build.mjs`, README et `.gitignore` examinés.
-- `node build.mjs` a réussi le 18 décembre 2026 après les derniers changements de code.
-- Les liens relatifs des documents ont été vérifiés ; `git diff --check` a réussi après les modifications documentaires. Les nouveaux fichiers Markdown ont aussi été contrôlés pour les espaces finaux.
-- Non exécuté sur le code produit actuel : `npm test`. La dernière suite complète connue (62 unitaires, 33 navigateur) précède les derniers changements d'icône et de confirmation.
+- `git fetch origin` : aucune divergence avant le commit.
+- Push confirmé ; après le push, `main` et `origin/main` pointaient sur `ef73c5a` et l'arbre de travail était propre.
+- `git diff --cached --check` a réussi avant le commit.
+- Non exécuté après les dernières modifications : `npm test`. La dernière suite complète connue (62 unitaires et 33 navigateur) précède les derniers changements d'icône et de confirmation.
 
 ## Blocages et décisions à obtenir
 
-- Aucun blocage pour les fichiers documentaires.
+- Aucun blocage de synchronisation.
 - La matrice officielle des navigateurs supportés reste à confirmer.
-- Aucune autorisation de commit ou de push n'a été donnée pour les changements locaux actuels.
 
 ## Prochaine action
 
-- Vérifier les liens et le diff documentaire, puis relancer `npm test` sur l'état courant.
-- Vérifier les deux chemins de confirmation de fermeture (garder ouvert / fermer) et la fermeture d'un document inchangé.
-- Critère de réussite : build et suite à jour réussis, ou anomalies précises consignées avant toute synchronisation.
+- Relancer `npm test` sur `main` synchronisée et vérifier les scénarios de confirmation de fermeture : annuler, confirmer, document inchangé et contenu modifié avant l'autosauvegarde.
+- Critère de réussite : suite complète sans échec et résultat de confirmation documenté.
 
 ## Dépendances locales non transférées
 
