@@ -41,4 +41,4 @@ Le contenu Markdown/HTML de l'utilisateur est converti et nettoyé avant afficha
 
 Aucun ADR historique n'a été identifié lors de l'adaptation. Ne pas reconstituer a posteriori des justifications manquantes ; ajouter un ADR lorsqu'une nouvelle décision durable le justifie.
 
-Les icônes, le comportement de fermeture et l'association d'images décrits ici correspondent au code local observé le 18 décembre 2026 ; les changements en cours ne sont pas encore committés.
+Les icônes, le comportement de fermeture et l'association d'images décrits ici correspondent au code versionné dans `main` au 18 décembre 2026. Pour l'état des validations restantes, consulter [memory-bank/progress.md](../memory-bank/progress.md) ; vérifier l'état Git courant avant de se fier à cette date.

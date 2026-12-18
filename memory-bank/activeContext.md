@@ -1,34 +1,36 @@
 # Contexte actif et point de reprise
 
-- Actualisé : 2026-12-18 13:27 Europe/Paris
+- Actualisé : 2026-12-18
 - Branche : `main`
-- Commit de base observé : `ef73c5a` (`Améliorer l’édition des images et le suivi du projet`)
-- État : synchronisation de ce commit sur `origin/main` confirmée ; la présente mise à jour de passation est à synchroniser
-- Dernière tâche : synchroniser avec GitHub les améliorations produit et l'adaptation à Modele_IA_Niveau2
+- Commit courant attendu : `1e73c55` (`Mettre à jour la passation après synchronisation`), poussé sur `origin/main`
+- État observé à la dernière reprise : arbre propre, `main` alignée avec `origin/main` ; vérifier à nouveau `git status` avant toute modification.
+- Dernière demande produit en cours : aucune demande de code ouverte. La prochaine tâche de validation est T-001 dans [progress.md](progress.md).
 
-## Changements réalisés
+## Livré dans le dernier lot
 
-- Commit `ef73c5a` poussé sur `origin/main` : images locales relatives, édition des liens sur les images, demande de confirmation avant fermeture, amélioration des icônes et documents de continuité IA.
-- Les fichiers du projet sont dans le commit ; le dossier local `archives/` reste ignoré par Git et n'a pas été ajouté.
+Le commit `ef73c5a` a ajouté/corrigé :
 
-## Vérifications
+- association explicite d'un dossier local pour afficher les images aux chemins relatifs, sans remplacer ces chemins par des URL blob dans le Markdown ;
+- édition du lien d'une image, ouverture du lien et actions pour retirer le lien ou supprimer l'image ;
+- confirmation avant fermeture d'un document modifié ;
+- icônes et commandes des sélecteurs de documents, dossier d'images, démo et copie HTML vers Word ;
+- documentation de reprise, architecture, briefs et conventions pour les prochains agents.
 
-- `git fetch origin` : aucune divergence avant le commit.
-- Push confirmé ; après le push, `main` et `origin/main` pointaient sur `ef73c5a` et l'arbre de travail était propre.
-- `git diff --cached --check` a réussi avant le commit.
-- Non exécuté après les dernières modifications : `npm test`. La dernière suite complète connue (62 unitaires et 33 navigateur) précède les derniers changements d'icône et de confirmation.
-
-## Blocages et décisions à obtenir
-
-- Aucun blocage de synchronisation.
-- La matrice officielle des navigateurs supportés reste à confirmer.
+Le commit `1e73c55` a actualisé cette passation après la synchronisation GitHub. Les notes de changements restent sous « Non publié » jusqu'à une livraison/version, même si les commits sont déjà poussés.
 
 ## Prochaine action
 
-- Relancer `npm test` sur `main` synchronisée et vérifier les scénarios de confirmation de fermeture : annuler, confirmer, document inchangé et contenu modifié avant l'autosauvegarde.
-- Critère de réussite : suite complète sans échec et résultat de confirmation documenté.
+Suivre T-001 dans [progress.md](progress.md) : vérifier le comportement de fermeture et lancer `npm test` sur le code actuel. La dernière suite connue (62 unitaires et 33 navigateur) est antérieure aux changements récents d'icône et de confirmation ; ne pas la présenter comme validation de `1e73c55`.
 
-## Dépendances locales non transférées
+## Contexte de reprise et limites
 
-- Une copie ignorée des dépendances de build/test se trouve sous `test-results/node_modules-avant-npm-ci-2026-12-17` sur cette machine. Sinon, installer les dépendances décrites par `package-lock.json`.
-- Aucun secret, export de conversation ou fichier utilisateur n'est inclus dans cette passation.
+- Point d'entrée : [AGENTS.md](../AGENTS.md), puis ce fichier et [progress.md](progress.md).
+- Pour comprendre le produit : [projectbrief.md](projectbrief.md), [productContext.md](productContext.md), [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) et [techContext.md](techContext.md).
+- Scripts et dépendances de référence : `package.json` et `package-lock.json`.
+- `archives/` est volontairement ignoré et non poussé. Un agent sur une autre machine ne disposera pas de l'archive `Modele_Projet_IA_Niveau2.zip` ni des documents utilisateurs ; le contexte nécessaire au projet est résumé dans les fichiers versionnés ci-dessus.
+- La copie locale de dépendances de test dans `test-results/` est ignorée et non garantie ailleurs. Vérifier sa disponibilité avant installation ; éviter les modifications inutiles au lockfile.
+- Aucun secret, export de conversation ou document utilisateur ne doit être ajouté à Git.
+
+## Question durable ouverte
+
+- La matrice officielle des navigateurs/versions supportés reste à confirmer avant d'en faire une exigence.

@@ -1,30 +1,41 @@
 # Avancement du projet
 
 - Actualisé : 2026-12-18
-- Jalon actuel : améliorations de l'éditeur et continuité multi-IA synchronisées sur `main`
-- État global : commit `ef73c5a` poussé ; validation finale des changements récents à effectuer
+- État Git lors de la dernière passation : `main` / `origin/main` à `1e73c55`, arbre propre. Toujours revérifier avant de travailler.
+- Jalon : lot images locales, liens d'images, documents multiples et commandes d'interface poussé sur GitHub.
 
-## Fonctionnalités validées
+## Réalisé et poussé
 
-- Build autonome : `node build.mjs` a réussi après les changements de code.
-- Association d'images locales et édition des liens sur les images : tests navigateur et contrôle avec les vraies images effectués avant les derniers ajustements visuels et de confirmation.
-- Suite complète connue avant les derniers changements : 62 tests unitaires et 33 tests navigateur réussis. Ces résultats ne valident pas les changements plus récents.
+- Images locales relatives affichées après association du dossier ; le chemin d'origine reste dans la source Markdown.
+- Les images liées peuvent être ouvertes ou éditées ; le lien peut être retiré et l'image supprimée.
+- Confirmation avant fermeture d'un document modifié.
+- Icônes/commandes revues pour les documents ouverts, la démo, le dossier d'images et la copie HTML vers Word.
+- Documentation de projet et continuité multi-agent ajoutées.
+- Commits de livraison de travail : `ef73c5a` ; passation actualisée dans `1e73c55`. Les deux sont sur `origin/main`.
+- `archives/` est ignoré par Git (`.gitignore: /archives/`) et n'est pas suivi.
 
 ## En cours
 
-- T-001 Vérifier les changements du commit `ef73c5a` — critère : `npm test` réussit ; les chemins annuler/confirmer et fermer sans modification ont été vérifiés.
+- **T-001 — Valider les changements récents** (non fait après les derniers ajustements visuels et de confirmation).
+  - Vérifier les scénarios : fermer sans modification ; fermer après modification ; annuler la fermeture ; confirmer la fermeture ; modification non encore répercutée par l'autosauvegarde.
+  - Vérifier le comportement des actions d'image et des icônes avec les tests appropriés.
+  - Lancer `npm test` puis consigner le résultat exact.
+  - Critère de clôture : tests verts ou échecs résolus, diff examiné, livrable `dist/miroitier.html` cohérent avec `src/`.
 
-## À faire (priorité décroissante)
+## À faire ensuite
 
-- Après T-001, traiter tout échec constaté et actualiser cette passation.
-- Confirmer la matrice de navigateurs officiellement supportés avant de l'inscrire comme exigence.
+- **T-002 — Confirmer les navigateurs et versions supportés** avec le responsable produit avant d'en faire une exigence.
+- Après T-001, actualiser `activeContext.md`, ce fichier, et `techContext.md` avec les résultats réellement observés.
 
-## Anomalies et risques
+## Résultats de vérification connus
 
-- T-002 La demande de confirmation et les dernières icônes n'ont pas encore été vérifiées par la suite complète ; ne pas les déclarer validées par des résultats antérieurs.
-- Les fichiers ignorés, notamment `archives/`, ne sont pas transmis par Git.
+- `node build.mjs` a réussi après les changements de code du lot.
+- Dernière suite complète antérieure aux derniers changements : 62 tests unitaires et 33 tests navigateur réussis. Ce résultat n'est pas une validation du code actuel.
+- Le `git diff --cached --check` avant les commits a réussi ; le push de `1e73c55` a réussi et la divergence était `0 0`.
+- `npm test` n'a pas été relancé dans le cadre de la synchronisation GitHub.
 
-## Références
+## Limites de transfert
 
-- Point de reprise détaillé : [activeContext.md](activeContext.md)
-- Exigences : [projectbrief.md](projectbrief.md) et [productContext.md](productContext.md)
+- `archives/` et `test-results/` sont exclus/ignorés ; leur contenu local n'est pas livré à un autre agent via Git.
+- Les modules de test peuvent exister localement sous `test-results/node_modules-avant-npm-ci-2026-12-17`. Vérifier avant toute installation, et ne pas modifier `package.json` ou `package-lock.json` sans nécessité.
+- Ne pas considérer les anciens résultats ou un résumé d'archive comme preuve d'un état de code plus récent que les commits.
