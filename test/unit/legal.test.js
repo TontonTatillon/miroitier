@@ -24,7 +24,7 @@ test('aucun champ [...] du modèle ne subsiste', () => {
 });
 
 test('aucun composant absent du projet n\'est mentionné (Vditor, Pandoc, CodeMirror…)', () => {
-  const files = [...LEGAL, 'package.json', 'src/index.html', 'src/app.js', 'src/markdown.js', 'src/highlight.js', 'docs/PUBLIER-SUR-GITHUB.md'];
+  const files = [...LEGAL, 'package.json', 'src/index.html', 'src/app.js', 'src/markdown.js', 'src/highlight.js', 'src/text-commands.js', 'docs/PUBLIER-SUR-GITHUB.md'];
   for (const f of files) assert.doesNotMatch(read(f), /vditor|pandoc|codemirror|\.wasm/i, f);
 });
 

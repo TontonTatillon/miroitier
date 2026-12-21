@@ -32,6 +32,8 @@ Personnes qui rédigent ou révisent du Markdown et souhaitent voir et modifier 
 - L'aperçu des images locales reste temporaire et la source conserve le chemin original.
 - Une image liée permet d'ouvrir, modifier ou retirer le lien, ou de supprimer l'image.
 - La fermeture d'un document dont le contenu diffère du dernier export demande confirmation.
+- Un bouton œil dans la barre d'outils, juste à gauche du bouton de permutation des volets, fait défiler les affichages : source et aperçu, source seule, puis aperçu seul.
+- Les blocs Mermaid sont rendus par la version stable 12.4.1 embarquée ; le code source Mermaid reste conservé lors de l'édition et de la sérialisation.
 
 ## Contraintes d'expérience utilisateur et d'accessibilité
 

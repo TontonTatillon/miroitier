@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const URL = 'file://' + path.resolve(__dirname, '../../dist/miroitier.html');
 const REF = fs.readFileSync(path.resolve(__dirname, '../fixtures/reference.md'), 'utf8');
 const TABLE = '| A | B | C |\n| --- | --- | --- |\n| 1 | 2 | 3 |\n| 4 | 5 | 6 |\n';
+const MERMAID_EVAL = fs.readFileSync(path.resolve(__dirname, '../fixtures/evaluation/index.html-redirection--README.md'), 'utf8');
 
 let browser;
 test.before(async () => { browser = await require('./launch.js')(); });
@@ -117,6 +118,47 @@ test('titres H1 à H4 par les boutons, bascule et saisie dans un titre', () => w
   await p.locator('#pre h2').click(); await p.keyboard.press('End'); await p.keyboard.type(' suite');
   assert.equal((await getMd(p)).trim(), '## Titre suite');
   await synced(p, '(saisie dans un titre)');
+}));
+
+test('boutons Markdown inline : gras, italique, barré et code gèrent les espaces et se basculent', () => withPage(async (p) => {
+  for (const [a, marker, tag] of [['b', '**', 'strong'], ['i', '*', 'em'], ['s', '~~', 'del'], ['c', '`', 'code']]) {
+    await setMd(p, 'avant mot après');
+    await p.evaluate(() => { src.focus(); src.setSelectionRange(6, 10); }); // mot + espace final
+    await p.click(`[data-a=${a}]`);
+    assert.equal(await getMd(p), `avant ${marker}mot${marker} après`, `${a}: l’espace reste hors des marqueurs`);
+    assert.equal(await p.locator(`#pre ${tag}`).textContent(), 'mot', `${a}: rendu`);
+    await synced(p, `(${a}, premier clic)`);
+    await p.click(`[data-a=${a}]`);
+    assert.equal(await getMd(p), 'avant mot après', `${a}: second clic retire les marqueurs`);
+    assert.equal(await p.locator(`#pre ${tag}`).count(), 0, `${a}: le format est retiré`);
+    await synced(p, `(${a}, second clic)`);
+  }
+}));
+
+test('boutons de blocs Markdown : listes, citation, code, tableau et séparateur', () => withPage(async (p) => {
+  for (const [a, expected] of [['ul', '- Alpha'], ['ol', '1. Alpha'], ['q', '> Alpha'], ['task', '- [ ] Alpha']]) {
+    await setMd(p, 'Alpha'); await p.evaluate(() => { src.focus(); src.setSelectionRange(0, 0); });
+    await p.click(`[data-a=${a}]`);
+    assert.match(await getMd(p), new RegExp('^' + expected.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    await synced(p, `(${a})`);
+  }
+  await setMd(p, 'Alpha'); await p.evaluate(() => { src.focus(); src.setSelectionRange(0, 5); });
+  await p.click('[data-a=pre]'); assert.match(await getMd(p), /^```\nAlpha\n```$/); await synced(p, '(pre)');
+  await setMd(p, 'Alpha'); await p.evaluate(() => { src.focus(); src.setSelectionRange(5, 5); });
+  await p.click('[data-a=tbl]'); assert.equal(await p.locator('#pre table').count(), 1); await synced(p, '(tbl)');
+  await setMd(p, 'Alpha'); await p.evaluate(() => { src.focus(); src.setSelectionRange(5, 5); });
+  await p.click('[data-a=hr]'); assert.match(await getMd(p), /---/); assert.equal(await p.locator('#pre hr').count(), 1); await synced(p, '(hr)');
+}));
+
+test('bouton œil parcourt les trois présentations de panneaux', () => withPage(async (p) => {
+  const main = p.locator('#editor-main');
+  const visible = () => p.evaluate(() => [getComputedStyle(left).display !== 'none', getComputedStyle(right).display !== 'none']);
+  const eye = p.locator('#pane-view');
+  assert.deepEqual(await visible(), [true, true]);
+  await eye.click(); assert.deepEqual(await visible(), [true, false]);
+  await eye.click(); assert.deepEqual(await visible(), [false, true]);
+  await eye.click(); assert.deepEqual(await visible(), [true, true]);
+  assert.equal(await main.getAttribute('data-view'), 'both');
 }));
 
 test('tableau : flèches haut/bas, Tab, Maj+Tab, ajout de ligne en fin de tableau', () => withPage(async (p) => {
@@ -407,6 +449,32 @@ test('Mermaid : rendu hors ligne et édition du code depuis le crayon', () => wi
   await p.click('#diagram-editor [data-apply]');
   assert.match(await getMd(p), /B\[Terminé\]/);
   await synced(p);
+}));
+
+test('Mermaid 12.4 : flowchart évalué, séquence et agentflow', () => withPage(async (p) => {
+  await setMd(p, MERMAID_EVAL);
+  await p.waitForFunction(() => document.querySelectorAll('#pre .mermaid-block img').length === 2);
+  assert.equal(await p.locator('#pre .mermaid-block').count(), 2);
+  assert.equal(await p.locator('#pre .mermaid-block img').count(), 2, 'les blocs du fichier d’évaluation sont rendus');
+  assert.equal(await p.getByText('Diagramme Mermaid non valide.').count(), 0);
+
+  await setMd(p, '```mermaid\nagentflow TB\n  flow reviewer["Review Agent"]\n    changes["Gather changes"]@{ shape: input }\n    analyse["Analyse diff"]@{ shape: task }\n    ok["Clean?"]@{ shape: decision }\n    changes --> analyse --> ok\n  end\n```');
+  await p.waitForFunction(() => document.querySelector('#pre .mermaid-block img')?.naturalWidth > 0);
+  assert.equal(await p.locator('#pre .mermaid-block img').count(), 1, 'le diagramme agentflow ajouté en Mermaid 12.3 est pris en charge');
+}));
+
+test('barrer un mot sélectionné avec un espace final : première action valide, seconde action retire le format', () => withPage(async (p) => {
+  const original = 'avant mot après';
+  await setMd(p, original);
+  await p.evaluate(() => { src.focus(); src.setSelectionRange(6, 10); }); // « mot » suivi d’une espace
+  await p.click('[data-a=s]');
+  assert.equal(await getMd(p), 'avant ~~mot~~ après');
+  assert.equal(await p.locator('#pre del').textContent(), 'mot');
+  await synced(p, '(barré une fois)');
+  await p.click('[data-a=s]');
+  assert.equal(await getMd(p), original, 'un second clic retire le marquage au lieu de l’imbriquer');
+  assert.equal(await p.locator('#pre del').count(), 0);
+  await synced(p, '(barré retiré)');
 }));
 
 test('un message dans la barre d\'état ne déplace plus aucun bouton ni la mise en page', () => withPage(async (p) => {

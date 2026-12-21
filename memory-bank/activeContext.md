@@ -1,10 +1,10 @@
 # Contexte actif et point de reprise
 
-- Actualisé : 2026-12-18
+- Actualisé : 2026-12-20
 - Branche : `main`
-- Commit courant attendu : `1e73c55` (`Mettre à jour la passation après synchronisation`), poussé sur `origin/main`
-- État observé à la dernière reprise : arbre propre, `main` alignée avec `origin/main` ; vérifier à nouveau `git status` avant toute modification.
-- Dernière demande produit en cours : aucune demande de code ouverte. La prochaine tâche de validation est T-001 dans [progress.md](progress.md).
+- Commit de base : `e1f30d9` (`Fiabiliser la passation multi-agent`), `main` alignée avec `origin/main` avant les changements locaux.
+- Dernière demande produit : renforcer les tests unitaires et fonctionnels de l'éditeur et corriger le bouton de texte barré.
+- État local : le bouton œil cyclique reste présent. Les wrappers Markdown inline déplacent les espaces en dehors des marqueurs et basculent le format au second clic. Build et suites complètes vérifiés : 67 tests unitaires et 38 tests navigateur. Voir [progress.md](progress.md).
 
 ## Livré dans le dernier lot
 
@@ -20,7 +20,7 @@ Le commit `1e73c55` a actualisé cette passation après la synchronisation GitHu
 
 ## Prochaine action
 
-Suivre T-001 dans [progress.md](progress.md) : vérifier le comportement de fermeture et lancer `npm test` sur le code actuel. La dernière suite connue (62 unitaires et 33 navigateur) est antérieure aux changements récents d'icône et de confirmation ; ne pas la présenter comme validation de `1e73c55`.
+Poursuivre l'extension de la couverture fonctionnelle des outils moins exercés (notamment insertion de lien/image depuis la source et commandes de fichiers). Le lot actuel couvre les formats inline, les blocs, le cycle d'affichage, les tableaux, les images, Mermaid, le thème, les documents et les actions de copie.
 
 ## Contexte de reprise et limites
 
@@ -28,7 +28,7 @@ Suivre T-001 dans [progress.md](progress.md) : vérifier le comportement de ferm
 - Pour comprendre le produit : [projectbrief.md](projectbrief.md), [productContext.md](productContext.md), [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) et [techContext.md](techContext.md).
 - Scripts et dépendances de référence : `package.json` et `package-lock.json`.
 - `archives/` est volontairement ignoré et non poussé. Un agent sur une autre machine ne disposera pas de l'archive `Modele_Projet_IA_Niveau2.zip` ni des documents utilisateurs ; le contexte nécessaire au projet est résumé dans les fichiers versionnés ci-dessus.
-- La copie locale de dépendances de test dans `test-results/` est ignorée et non garantie ailleurs. Vérifier sa disponibilité avant installation ; éviter les modifications inutiles au lockfile.
+- `test-results/` est ignoré par Git : sa copie locale de dépendances ne sera pas récupérée depuis GitHub. Sur un autre PC, exécuter `npm ci` à la racine du dépôt pour installer les dépendances verrouillées par `package-lock.json` (si elles ne sont pas déjà installées). Ne pas versionner `test-results/`.
 - Aucun secret, export de conversation ou document utilisateur ne doit être ajouté à Git.
 
 ## Question durable ouverte

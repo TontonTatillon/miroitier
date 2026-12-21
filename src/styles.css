@@ -21,11 +21,13 @@ button:disabled:hover{border-color:var(--line)}
 button svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 button:focus-visible,textarea:focus-visible,#pre:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 #st{color:var(--mute);font-size:13px;margin-left:8px}
-main{flex:1;display:flex;min-height:0}
+main{flex:1;display:flex;min-height:0;position:relative}
 main.swapped{flex-direction:row-reverse}
 .pane{overflow:auto;background:var(--pane);min-width:0}
 #left{flex:0 0 50%;overflow:hidden}
 #right{flex:1}
+main[data-view="source"] #right,main[data-view="source"] #div,main[data-view="preview"] #left,main[data-view="preview"] #div{display:none!important}
+main[data-view="source"] #left,main[data-view="preview"] #right{flex:1 1 100%;width:100%}
 /* Source Markdown colorée : un <pre> coloré derrière un <textarea> transparent, strictement de même géométrie */
 .ed{position:relative;height:100%}
 #hl,#src{position:absolute;inset:0;margin:0;border:0;padding:18px 22px;box-sizing:border-box;font:14px/1.6 ui-monospace,Consolas,Menlo,monospace;letter-spacing:0;tab-size:4;white-space:pre-wrap;overflow-wrap:break-word;word-break:normal;overflow:auto}
@@ -154,4 +156,4 @@ header,#tbar,#left,#div,#dlg,#about,#sb,.editor-modal,#pre .mermaid-edit{display
 #pre sup.fnref{color:#000}
 #pre .footnotes{break-inside:auto}
 }
-@media (max-width:700px){main{flex-direction:column}main.swapped{flex-direction:column-reverse}#left{flex:0 0 45%}#div{display:none}}
+@media (max-width:700px){main{flex-direction:column}main.swapped{flex-direction:column-reverse}#left{flex:0 0 45%}#div{display:none}main[data-view="source"] #left{flex:1}main[data-view="preview"] #right{flex:1}}

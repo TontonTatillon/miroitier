@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Miroitier — Copyright (C) 2026 Adrien LANGLOIS — voir LICENSE.md */
 /* ============ Application ============ */
-const $=id=>document.getElementById(id), src=$('src'), hl=$('hl'), pre=$('pre'), right=$('right'), left=$('left');
+const $=id=>document.getElementById(id), src=$('src'), hl=$('hl'), pre=$('pre'), right=$('right'), left=$('left'), editorMain=$('editor-main');
 const pre2md=()=>html2md(pre);
 const KEY='editeur-md-v2';
 const TABS_KEY='miroitier-documents-v1';
@@ -188,12 +188,23 @@ const IC={
  light:S('<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>'),
  dark:S('<path d="M20.5 15.5A9 9 0 0 1 8.5 3.5a9.3 9.3 0 1 0 12 12Z"/>')
 };
+IC.view=S('<rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="M12 4v16"/><path d="M5.5 12s2.3-4 6.5-4 6.5 4 6.5 4-2.3 4-6.5 4-6.5-4-6.5-4Z"/><circle cx="12" cy="12" r="1.7"/>');
 const BTN=[['undo','Annuler (Ctrl+Z)',IC.undo],['redo','Refaire (Ctrl+Y)',IC.redo],'|',['b','Gras (Ctrl+B)','<b>B</b>'],['i','Italique (Ctrl+I)','<i style="font-family:Georgia,serif">I</i>'],['s','Barré','<s>S</s>'],['c','Code en ligne',IC.c],'|',
  ['h1','Titre 1',IC.h1],['h2','Titre 2',IC.h2],['h3','Titre 3',IC.h3],['h4','Titre 4',IC.h4],'|',['ul','Liste à puces',IC.ul],['ol','Liste numérotée',IC.ol],['task','Case à cocher',IC.task],'|',
  ['q','Citation',IC.q],['pre','Bloc de code',IC.pre],'|',['a','Lien (Ctrl+K)',IC.a],['img','Image',IC.img],['imgHtml','Image HTML (dimensions et style)',IC.imgHtml],['tbl','Tableau',IC.tbl],['hr','Ligne horizontale',IC.hr]];
 const add=(box,b,k)=>b=='|'?box.insertAdjacentHTML('beforeend','<i class="sep"></i>'):box.insertAdjacentHTML('beforeend','<button '+k+'="'+b[0]+'" title="'+b[1]+'" aria-label="'+b[1]+'">'+b[2]+'</button>');
 BTN.forEach(b=>add($('tb'),b,'data-a'));
-[['info','À propos de Miroitier : licence, CGU, composants tiers',IC.info],['theme','Changer le thème',IC.system],['swap','Permuter les volets (source / rendu)',IC.swap],['open','Ouvrir un fichier Markdown',IC.open],['docs','Documents ouverts',IC.docs],['save','Enregistrer en .md',IC.save],['copy','Copier le Markdown',IC.copy],['word','Copier le rendu pour Word (titres compris)',IC.word]].forEach(b=>add($('fb'),b,'id'));
+[['info','À propos de Miroitier : licence, CGU, composants tiers',IC.info],['theme','Changer le thème',IC.system],['pane-view','Affichage : deux panneaux · cliquer pour afficher la source Markdown seule',IC.view],['swap','Permuter les volets (source / rendu)',IC.swap],['open','Ouvrir un fichier Markdown',IC.open],['docs','Documents ouverts',IC.docs],['save','Enregistrer en .md',IC.save],['copy','Copier le Markdown',IC.copy],['word','Copier le rendu pour Word (titres compris)',IC.word]].forEach(b=>add($('fb'),b,'id'));
+const paneViewButton=$('pane-view'),PANE_VIEWS=['both','source','preview'],PANE_VIEW_LABELS={both:'deux panneaux',source:'source Markdown seule',preview:'aperçu mis en forme seul'};
+let paneViewIndex=0;
+function updatePaneView(){
+  const view=PANE_VIEWS[paneViewIndex],next=PANE_VIEW_LABELS[PANE_VIEWS[(paneViewIndex+1)%PANE_VIEWS.length]];
+  editorMain.dataset.view=view;
+  const label='Affichage : '+PANE_VIEW_LABELS[view]+' · cliquer pour afficher '+next;
+  paneViewButton.title=label;paneViewButton.setAttribute('aria-label',label);
+}
+paneViewButton.onclick=()=>{paneViewIndex=(paneViewIndex+1)%PANE_VIEWS.length;updatePaneView()};
+updatePaneView();
 const themeLabel={system:'Système',light:'Clair',dark:'Sombre'};
 const nextTheme=()=>THEMES[(THEMES.indexOf(theme)+1)%THEMES.length];
 function showTheme(){
@@ -250,7 +261,7 @@ const prefix={h1:'# ',h2:'## ',h3:'### ',h4:'#### ',ul:'- ',ol:'1. ',q:'> ',task
 const SKEL='\n\n| Colonne 1 | Colonne 2 | Colonne 3 |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n\n';
 async function actSrc(a){
   const v=src.value,s=src.selectionStart,e=src.selectionEnd,sel=v.slice(s,e);let r;
-  if(wrapMd[a]){const[x,y]=wrapMd[a];r=x+(sel||'texte')+y}
+  if(wrapMd[a]){const next=toggleMarkdownWrap(v,s,e,wrapMd[a][0]);src.value=next.value;src.setSelectionRange(next.start,next.end);src.dispatchEvent(new Event('input'));return}
   else if(a=='a'||a=='img'){
     const q=a=='a'?await ask('Insérer un lien','Texte à afficher',sel,'Adresse (URL)','https://'):await ask('Insérer une image','Texte alternatif',sel,'Adresse de l\'image','https://');
     src.focus();if(!q||q.rm||!q.u)return;r=(a=='img'?'!':'')+'['+(q.t||q.u)+']('+q.u+')'}
