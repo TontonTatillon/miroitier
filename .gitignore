@@ -4,3 +4,17 @@ test-results/
 .DS_Store
 /archives/
 _TEMPLATE-INSTRUCTIONS.md
+
+# Fichiers système Windows
+Thumbs.db
+Desktop.ini
+
+# Fichiers temporaires et sorties de tests
+*.tmp
+*.bak
+coverage/
+playwright-report/
+
+# Configuration locale : garder le modèle partageable
+.env*
+!.env.example
