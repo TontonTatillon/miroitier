@@ -1,7 +1,7 @@
 # Avancement du projet
 
 - Actualisé : 2026-12-22
-- Commit de base : `main` / `origin/main` à `e1f30d9` ; changements locaux non commités. Toujours revérifier avant de travailler.
+- Au début de la synchronisation Git du 22 décembre, `main` et `origin/main` étaient à `3fb834a` ; le fetch n'a trouvé aucun commit distant plus récent.
 - Jalon : lot images locales, liens d'images, documents multiples et commandes d'interface poussé sur GitHub.
 
 ## Réalisé et poussé
@@ -12,6 +12,7 @@
 - Icônes/commandes revues pour les documents ouverts, la démo, le dossier d'images et la copie HTML vers Word.
 - Documentation de projet et continuité multi-agent ajoutées.
 - Commits de livraison de travail : `ef73c5a` ; passation actualisée dans `1e73c55`. Les deux sont sur `origin/main`.
+- Le commit `93bc42d` (« Fiabiliser la synchronisation et élargir les tests ») regroupe les changements locaux validés et a été poussé sur `origin/main` sans force.
 - `archives/` est ignoré par Git (`.gitignore: /archives/`) et n'est pas suivi.
 
 ## État validé au 22 décembre 2026
@@ -24,7 +25,7 @@
 - Le cycle documents couvre création, bascule, fermeture annulée/confirmée, stockage après rechargement, téléchargement Markdown et ouverture d’un fichier.
 - `npm test` reconstruit `dist/miroitier.html` (5 898 402 octets) puis réussit avec **67 tests unitaires et 47 tests navigateur** dans Chrome. Les mêmes 47 tests navigateur passent aussi dans Microsoft Edge ; les quatre scénarios fuzz sont inclus.
 - Collage Word de bureau observé : le document de démonstration complet est collé en 13 pages (2 099 mots). Le titre, les photos, les formules MathJax et les images de diagrammes Mermaid sont visibles dans Word. Le document de test n’a pas été enregistré.
-- Aucun commit ni push n’a été effectué.
+- La branche `main` locale et `origin/main` ont été synchronisées par un push normal après le fetch final ; aucune suppression n’a été committée.
 
 ## Travail restant
 

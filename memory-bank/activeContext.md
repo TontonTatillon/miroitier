@@ -2,8 +2,8 @@
 
 - Actualisé : 2026-12-22
 - Branche : `main`
-- Commit de base : `e1f30d9` (`Fiabiliser la passation multi-agent`), `main` alignée avec `origin/main` avant les changements locaux.
-- Dernière demande : corriger C-02 puis élargir les tests fonctionnels des lots A–F, en préservant les modifications locales et sans commit/push. Les symptômes de frappe destructive montrés dans une capture concernaient un autre éditeur, pas Miroitier.
+- Commit de reprise avant la synchronisation Git : `3fb834a`, `main` et `origin/main` alignées ; le fetch demandé n’a trouvé aucun commit distant plus récent.
+- Dernière demande : intégrer le distant puis committer et pousser les fichiers locaux modifiés/nouveaux non ignorés, sans inclure de suppressions ni forcer le push. Cette autorisation a été donnée explicitement. Les symptômes de frappe destructive montrés dans une capture concernaient un autre éditeur, pas Miroitier.
 - État local : C-02 est corrigé et vérifié dans les deux sens. `scrollAnchors()` associe le début et la fin des images Markdown, des blocs Mermaid et des formules MathJax ; les images enfants de Mermaid sont exclues. Les coordonnées du rendu sont relatives à `#pre` et ne rajoutent pas `right.scrollTop`. Les mises en page Mermaid/MathJax relancent la synchronisation sans inverser la dernière direction utilisateur. Voir [progress.md](progress.md) pour les résultats complets.
 - Dernière vérification : `npm test` passe avec 67 tests unitaires et 47 tests navigateur dans Chrome ; les 47 tests navigateur passent aussi dans Edge. Word de bureau a reçu le document de démonstration complet : 13 pages, 2 099 mots, avec formules MathJax et images Mermaid visibles.
 
@@ -18,6 +18,8 @@ Le commit `ef73c5a` a ajouté/corrigé :
 - documentation de reprise, architecture, briefs et conventions pour les prochains agents.
 
 Le commit `1e73c55` a actualisé cette passation après la synchronisation GitHub. Les notes de changements restent sous « Non publié » jusqu'à une livraison/version, même si les commits sont déjà poussés.
+
+Le commit `93bc42d` (« Fiabiliser la synchronisation et élargir les tests ») a été poussé sur `origin/main` par push normal.
 
 ## Prochaine action
 
