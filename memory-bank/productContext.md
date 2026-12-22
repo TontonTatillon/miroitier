@@ -28,6 +28,7 @@ Personnes qui rédigent ou révisent du Markdown et souhaitent voir et modifier 
 ## Comportements attendus et critères d'acceptation
 
 - Une modification prise en charge dans l'un des volets est répercutée dans l'autre.
+- Le défilement doit garder le même passage du document visible dans les deux volets, y compris avec images hautes, Mermaid et formules qui changent la hauteur du rendu. Le simple alignement des ratios de scrollbar ne suffit pas comme critère.
 - Les documents sont conservés dans le navigateur, tandis qu'un export vers un fichier est une action distincte.
 - L'aperçu des images locales reste temporaire et la source conserve le chemin original.
 - Une image liée permet d'ouvrir, modifier ou retirer le lien, ou de supprimer l'image.
@@ -40,7 +41,9 @@ Personnes qui rédigent ou révisent du Markdown et souhaitent voir et modifier 
 - Les commandes de barre d'outils utilisent des infobulles et des libellés accessibles.
 - Les confirmations doivent distinguer clairement garder le document ouvert et le fermer.
 - Le dossier d'images est choisi explicitement par l'utilisateur.
+- La sélection de texte d'un volet n'est pas actuellement spécifiée comme se répercutant sur l'autre volet ; traiter séparément d'une régression de défilement.
 
 ## Questions à confirmer
 
 - Les navigateurs supportés et les exigences d'accessibilité formelles sont à confirmer.
+- Tous les parcours utilisateurs n'ont pas encore une couverture technique complète ; suivre les lots et critères d'arrêt dans `docs/PLAN_TESTS_FONCTIONNELS.md`.

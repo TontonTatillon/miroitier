@@ -92,7 +92,7 @@ function typeset(){
       const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.js';
       sc.onload=()=>MathJax.startup.promise.then(()=>r(MathJax),()=>r(null));sc.onerror=()=>r(null);document.head.append(sc)});
     mj.then(M=>{if(!M)return;pre.querySelectorAll('.math:not([data-done])').forEach(el=>{
-      try{el.replaceChildren(M.tex2svg(el.dataset.tex,{display:el.classList.contains('block')}));el.dataset.done='1'}catch(e){}})});
+      try{el.replaceChildren(M.tex2svg(el.dataset.tex,{display:el.classList.contains('block')}));el.dataset.done='1';document.dispatchEvent(new Event('miroitier-layout'))}catch(e){}})});
   },120);
 }
 function preOff(){const s=getSelection();if(!s.rangeCount||!pre.contains(s.anchorNode))return 0;const r=document.createRange();r.selectNodeContents(pre);r.setEnd(s.anchorNode,s.anchorOffset);return r.toString().length}
@@ -137,24 +137,28 @@ if(!documents.length){let init;try{init=localStorage.getItem(KEY)}catch(e){}cons
 const firstDocument=documents.find(x=>x.id===currentDocument);load(firstDocument?.content||'',false);updateFileStatus();
 
 /* Défilement synchronisé avec des repères d’images : les images hautes correspondent à leur ligne source. */
-let lock=null,lt,lastSync=src;
+let syncing=null,lastSync=src;
 function scrollAnchors(){
-  const source=src.value,starts=[0],re=/(?:!\[[^\]]*\]\([^\n)]*\)|<img\b[^>]*>)/gi;let m;
-  const yAt=offset=>{const walker=document.createTreeWalker(hl,NodeFilter.SHOW_TEXT);let node,seen=0;while(node=walker.nextNode()){if(seen+node.length>=offset){const range=document.createRange();range.setStart(node,offset-seen);range.collapse(true);return Math.max(0,range.getBoundingClientRect().top-hl.getBoundingClientRect().top+hl.scrollTop)}seen+=node.length}return Math.max(0,hl.scrollHeight-hl.clientHeight)};
-  while((m=re.exec(source)))starts.push(yAt(m.index));
-  const targets=[...pre.querySelectorAll('img')].map(img=>Math.max(0,img.getBoundingClientRect().top-pre.getBoundingClientRect().top+right.scrollTop));
-  const pairs=[[0,0]];for(let i=0;i<Math.min(starts.length-1,targets.length);i++)pairs.push([starts[i+1],targets[i]]);
-  pairs.push([Math.max(0,src.scrollHeight-src.clientHeight),Math.max(0,right.scrollHeight-right.clientHeight)]);
-  return pairs.sort((a,b)=>a[0]-b[0]);
+  const source=src.value,markers=[],re=/(?:!\[[^\]]*\]\([^\n)]*\)|<img\b[^>]*>|```mermaid\b[\s\S]*?```|\$\$[\s\S]*?\$\$)/gi;let m;
+  const yAt=offset=>{const walker=document.createTreeWalker(hl,NodeFilter.SHOW_TEXT);let node,seen=0;while(node=walker.nextNode()){if(seen+node.length>offset){const range=document.createRange(),at=offset-seen;range.setStart(node,at);range.setEnd(node,Math.min(node.length,at+1));return Math.max(0,range.getBoundingClientRect().top-hl.getBoundingClientRect().top+hl.scrollTop)}seen+=node.length}return Math.max(0,hl.scrollHeight-hl.clientHeight)};
+  while((m=re.exec(source))){const kind=m[0].startsWith('```mermaid')?'mermaid':m[0].startsWith('$$')?'math':'image';markers.push({kind,start:yAt(m.index),end:yAt(Math.max(m.index,m.index+m[0].length-1))})}
+  /* Apparier par type : le SVG d’un Mermaid reste dans son wrapper et n’est pas une image Markdown. */
+  const targets=[...pre.querySelectorAll('.mermaid-block,.math.block,img')].filter(el=>el.matches('.mermaid-block,.math.block')||!el.closest('.mermaid-block')).map(el=>({kind:el.matches('.mermaid-block')?'mermaid':el.matches('.math.block')?'math':'image',start:Math.max(0,el.getBoundingClientRect().top-pre.getBoundingClientRect().top),end:Math.max(0,el.getBoundingClientRect().bottom-pre.getBoundingClientRect().top)}));
+  const used={mermaid:0,math:0,image:0},available={mermaid:targets.filter(x=>x.kind==='mermaid'),math:targets.filter(x=>x.kind==='math'),image:targets.filter(x=>x.kind==='image')};
+  const pairs=[[0,0]];for(const marker of markers){const target=available[marker.kind][used[marker.kind]++];if(target){marker.target=target;pairs.push([marker.start,target.start],[marker.end,target.end])}}
+  pairs.push([Math.max(0,src.scrollHeight),Math.max(0,pre.scrollHeight)]);
+  return {pairs:pairs.sort((a,b)=>a[0]-b[0]),markers};
 }
 function mapScroll(value,pairs,reverse=false){const ax=p=>p[reverse?1:0],by=p=>p[reverse?0:1];let i=1;while(i<pairs.length&&value>ax(pairs[i]))i++;const a=pairs[Math.max(0,i-1)],b=pairs[Math.min(i,pairs.length-1)],d=ax(b)-ax(a);return d?by(a)+(value-ax(a))*(by(b)-by(a))/d:by(a)}
 function sync(a,b){
-  lastSync=a;
-  if(lock&&lock!==a)return;lock=a;
-  const anchors=scrollAnchors();b.scrollTop=a===src?mapScroll(a.scrollTop,anchors):mapScroll(a.scrollTop,anchors,true);
-  clearTimeout(lt);lt=setTimeout(()=>lock=null,120);
+  if(syncing===a)return;
+  lastSync=a;syncing=b;const anchors=scrollAnchors().pairs,center=a.scrollTop+a.clientHeight/2,target=mapScroll(center,anchors,a===right)-b.clientHeight/2;
+  b.scrollTop=Math.max(0,Math.min(b.scrollHeight-b.clientHeight,target));
 }
+/* Les scrolls programmatiques peuvent arriver après un chargement d’image. Ne les renvoyer en boucle ; une action utilisateur sur le volet cible reprend la main. */
+[src,right].forEach(el=>{const resume=()=>{if(syncing===el)syncing=null};el.addEventListener('wheel',resume,{passive:true});el.addEventListener('pointerdown',resume);el.addEventListener('keydown',resume)});
 src.addEventListener('scroll',()=>{hl.scrollTop=src.scrollTop;hl.scrollLeft=src.scrollLeft});
+document.addEventListener('miroitier-layout',()=>{const from=lastSync;sync(from,from===src?right:src)});
 src.addEventListener('scroll',()=>sync(src,right));
 right.addEventListener('scroll',()=>sync(right,src));
 
@@ -387,6 +391,23 @@ pre.addEventListener('keydown',e=>{
   pre.dispatchEvent(new Event('input'));
 });
 
+/* Copier vers Word : rendre autonomes les images locales et rasteriser les SVG Mermaid pour les éditeurs bureautiques. */
+async function clipboardImageHtml(html){
+  const box=document.createElement('div');box.innerHTML=html;
+  const dataUrl=blob=>new Promise(resolve=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>resolve('');r.readAsDataURL(blob)});
+  const rasterSvg=async src=>{
+    const image=new Image();image.src=src;try{await image.decode()}catch(e){return ''}
+    /* Mermaid-SVG enthält oft eine kleine Vorschaugröße. Für Word mehr Pixel, aber dieselbe logische Größe liefern. */
+    const scale=5,width=image.naturalWidth,height=image.naturalHeight,canvas=document.createElement('canvas');canvas.width=Math.ceil(width*scale);canvas.height=Math.ceil(height*scale);
+    const ctx=canvas.getContext('2d');if(!ctx)return '';ctx.scale(scale,scale);ctx.drawImage(image,0,0,width,height);try{return canvas.toDataURL('image/png')}catch(e){return ''}
+  };
+  for(const image of box.querySelectorAll('img')){
+    const src=image.getAttribute('src')||'';
+    if(src.startsWith('blob:')){try{const blob=await fetch(src).then(r=>r.ok?r.blob():null);if(blob){const embedded=await dataUrl(blob);if(embedded)image.src=embedded}}catch(e){}}
+    else if(/^data:image\/svg\+xml(?:;|,)/i.test(src)){const png=await rasterSvg(src);if(png){const width=image.width||image.naturalWidth,height=image.height||image.naturalHeight,displayScale=image.hasAttribute('data-math-export')?1:Math.min(680/width,540/height);image.src=png;image.width=Math.round(width*Math.max(1,displayScale));image.height=Math.round(height*Math.max(1,displayScale))}}
+  }
+  return box.innerHTML;
+}
 /* Copier vers Word : HTML propre (h1..h6 conservés, sans style en ligne) + Markdown en texte brut */
 function copyRich(html,text){
   const ae=document.activeElement,ss=src.selectionStart,se=src.selectionEnd,sd=src.selectionDirection;   /* le curseur du volet actif doit survivre à la copie */
@@ -407,10 +428,15 @@ pre.addEventListener('copy',e=>{
   e.clipboardData.setData('text/html',wordHtml(box));e.clipboardData.setData('text/plain',html2md(box));e.preventDefault();
 });
 $('word').onclick=async()=>{
-  const html=wordHtml(pre);let ok=copyRich(html,src.value);
+  const selection=getSelection(),range=selection.rangeCount&&!selection.isCollapsed?selection.getRangeAt(0):null,selected=range&&pre.contains(range.startContainer)&&pre.contains(range.endContainer),root=selected?(()=>{const box=document.createElement('div');box.append(range.cloneContents());return box})():pre;
+  const exportRoot=root.cloneNode(true),visibleMath=[...pre.querySelectorAll('.math')];
+  exportRoot.querySelectorAll('.math').forEach((math,index)=>{const svg=math.querySelector('mjx-container svg');if(!svg)return;const markup=new XMLSerializer().serializeToString(svg),image=document.createElement('img'),tex=math.dataset.tex,source=visibleMath.find((node,i)=>i>=index&&node.dataset.tex===tex)||visibleMath.find(node=>node.dataset.tex===tex),rect=source?.getBoundingClientRect();image.dataset.mathExport='1';image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(markup);image.width=Math.max(1,Math.round(rect?.width||24));image.height=Math.max(1,Math.round(rect?.height||24));math.replaceWith(image)});
+  const text=selected?html2md(root):src.value,html=wordHtml(exportRoot),needsImages=[...exportRoot.querySelectorAll('img')].some(i=>{const s=i.getAttribute('src')||'';return s.startsWith('blob:')||/^data:image\/(?:svg\+xml|svg)(?:;|,)/i.test(s)});let ok=needsImages?false:copyRich(html,text),richHtml=html,prepared=null;
   if(!ok&&navigator.clipboard&&window.ClipboardItem){
-    try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([src.value],{type:'text/plain'})})]);ok=true}catch(e){}
+    try{const rich=needsImages?(prepared=clipboardImageHtml(html)).then(x=>new Blob([x],{type:'text/html'})):new Blob([html],{type:'text/html'}),item=new ClipboardItem({'text/html':rich,'text/plain':new Blob([text],{type:'text/plain'})});await navigator.clipboard.write([item]);ok=true}catch(e){if(prepared)try{richHtml=await prepared}catch(x){}}
   }
+  if(!ok&&needsImages&&richHtml===html)try{richHtml=await clipboardImageHtml(html)}catch(e){}
+  if(!ok)ok=copyRich(richHtml,text);
   if(ok){flash($('word'));say('Copié : collez dans Word avec Ctrl + V ou Coller / Collage spécial / Format HTML')}
   else{flash($('word'),false);say('Copie impossible ici : sélectionnez une partie du rendu puis Ctrl + C')}
 };

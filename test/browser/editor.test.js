@@ -9,6 +9,8 @@ const URL = 'file://' + path.resolve(__dirname, '../../dist/miroitier.html');
 const REF = fs.readFileSync(path.resolve(__dirname, '../fixtures/reference.md'), 'utf8');
 const TABLE = '| A | B | C |\n| --- | --- | --- |\n| 1 | 2 | 3 |\n| 4 | 5 | 6 |\n';
 const MERMAID_EVAL = fs.readFileSync(path.resolve(__dirname, '../fixtures/evaluation/index.html-redirection--README.md'), 'utf8');
+const RECIPE = fs.readFileSync(path.resolve(__dirname, '../fixtures/evaluation/demo-miroitier-recette-chocolat.md'), 'utf8');
+const MATHJAX_TEST_STUB = `window.MathJax={startup:{promise:Promise.resolve()},tex2svg(tex,options){const root=document.createElement('mjx-container'),svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),display=!!options.display;root.setAttribute('jax','SVG');root.style.display=display?'block':'inline-block';root.style.width=display?'900px':'140px';root.style.height=display?'300px':'32px';svg.setAttribute('width',display?'900':'140');svg.setAttribute('height',display?'300':'32');root.append(svg);return root}};`;
 
 let browser;
 test.before(async () => { browser = await require('./launch.js')(); });
@@ -16,7 +18,7 @@ test.after(async () => { if (browser) await browser.close(); });
 
 async function withPage(fn, opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1300, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] });
-  await ctx.route(/^https?:/, (r) => r.abort());            // test hermétique : aucun accès réseau
+  await ctx.route(/^https?:/, (r) => opts.route ? opts.route(r) : r.abort());            // test hermétique : aucun accès réseau
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -60,6 +62,84 @@ test('document de référence : rendu complet et synchronisé', () => withPage(a
   assert.equal(await p.locator('#pre input[type=checkbox]').count(), (REF.match(/^\s*[-*+] \[[ xX]\] /gm) || []).length);
 }));
 
+test('frappe au milieu d’un mot dans la source et le rendu : texte voisin, caret, annuler/rétablir', () => withPage(async (p) => {
+  const sourceBefore='Avant un mot intact, puis **gras** et *italique*.';
+  await setMd(p,sourceBefore);
+  await p.evaluate(()=>{src.focus();src.setSelectionRange(src.value.indexOf('mot')+1,src.value.indexOf('mot')+1)});
+  await p.keyboard.type('X');
+  let edited='Avant un mXot intact, puis **gras** et *italique*.';
+  assert.equal(await getMd(p),edited,'la frappe source insère un caractère sans déplacer le texte voisin');
+  await synced(p,'(frappe source)');
+  await p.keyboard.press('Control+z');
+  assert.equal(await getMd(p),sourceBefore,'annuler restaure la source complète');
+  await p.keyboard.press('Control+y');
+  assert.equal(await getMd(p),edited,'rétablir retrouve exactement la source modifiée');
+  await synced(p,'(rétablir source)');
+
+  const renderedBefore='Avant **mot** intact, puis *italique*.\n';
+  await setMd(p,renderedBefore);
+  await p.evaluate(()=>{const node=document.querySelector('#pre strong').firstChild,range=document.createRange(),selection=getSelection();range.setStart(node,1);range.collapse(true);selection.removeAllRanges();selection.addRange(range);pre.focus()});
+  await p.keyboard.type('X');
+  edited='Avant **mXot** intact, puis *italique*.\n';
+  assert.equal(await getMd(p),edited,'la frappe au milieu du gras garde les marqueurs et le texte adjacent');
+  await synced(p,'(frappe rendu)');
+  await p.keyboard.press('Control+z');
+  assert.equal(await getMd(p),renderedBefore,'annuler restaure gras et italique');
+  await p.keyboard.press('Control+y');
+  assert.equal(await getMd(p),edited,'rétablir conserve le caractère à l’intérieur du gras');
+  await synced(p,'(rétablir rendu)');
+}));
+
+test('frappe au caret dans les formats et blocs riches : texte voisin et annuler/rétablir', () => withPage(async (p) => {
+  const cases = [
+    {name:'italique', md:'Avant *mot* après.\n', selector:'#pre em', expected:'Avant *mXot* après.\n'},
+    {name:'barré', md:'Avant ~~mot~~ après.\n', selector:'#pre del', expected:'Avant ~~mXot~~ après.\n'},
+    {name:'code inline', md:'Avant `mot` après.\n', selector:'#pre code', expected:'Avant `mXot` après.\n'},
+    {name:'lien', md:'Avant [mot](https://example.test/a) après.\n', selector:'#pre a', expected:'Avant [mXot](https://example.test/a) après.\n'},
+    {name:'liste', md:'- mot\n- voisin\n', selector:'#pre li', expected:'- mXot\n- voisin\n'},
+    {name:'citation', md:'> mot\n\n> voisin\n', selector:'#pre blockquote p', expected:'> mXot\n\n> voisin\n'},
+    {name:'bloc de code', md:'```txt\nmot\nvoisin\n```\n', selector:'#pre pre code', expected:'```txt\nmXot\nvoisin\n```\n'},
+    {name:'tableau', md:'| tête | autre |\n| --- | --- |\n| mot | voisin |\n', selector:'#pre tbody td', expected:'| tête | autre |\n| --- | --- |\n| mXot | voisin |\n'},
+    {name:'paragraphe avant image', md:'Avant mot.\n\n![photo](photo.png)\n\nAprès intact.\n', selector:'#pre p', offset:7, expected:'Avant mXot.\n\n![photo](photo.png)\n\nAprès intact.\n'}
+  ];
+  for (const item of cases) {
+    await setMd(p,item.md);
+    await p.evaluate(({selector,offset=1})=>{const node=document.querySelector(selector)?.firstChild;if(!node)throw new Error('cible absente: '+selector);const range=document.createRange(),selection=getSelection();range.setStart(node,offset);range.collapse(true);selection.removeAllRanges();selection.addRange(range);pre.focus()},item);
+    await p.keyboard.type('X');
+    assert.equal(await getMd(p),item.expected,`${item.name}: insertion au milieu sans déplacer ni perdre le voisinage`);
+    await synced(p,`(${item.name}, insertion)`);
+    await p.keyboard.press('Control+z');
+    assert.equal(await getMd(p),item.md,`${item.name}: annuler restaure tout le contenu`);
+    await p.keyboard.press('Control+y');
+    assert.equal(await getMd(p),item.expected,`${item.name}: rétablir restaure exactement l’édition`);
+    await synced(p,`(${item.name}, rétablir)`);
+  }
+}));
+
+test('édition de texte près d’une image, MathJax et Mermaid préserve les blocs non éditables', () => withPage(async (p) => {
+  const before = '# Repères\n\nAvant mot image.\n\n![photo](https://example.test/photo.svg)\n\nAvant mot formule.\n\n$$\nx^2 + y^2 = z^2\n$$\n\nAvant mot diagramme.\n\n```mermaid\nflowchart LR\n  A --> B\n```\n\nAprès intact.\n';
+  for(const phrase of ['Avant mot image.','Avant mot formule.','Avant mot diagramme.']){
+    await setMd(p,before);
+    await p.waitForFunction(()=>[...document.querySelectorAll('#pre img')].every(i=>i.complete&&i.naturalWidth>0));
+    await p.waitForFunction(()=>document.querySelector('#pre .math.block[data-done="1"]'));
+    await p.waitForFunction(()=>document.querySelector('#pre .mermaid-block svg'));
+    await p.evaluate((text)=>{const para=[...pre.querySelectorAll('p')].find(x=>x.textContent===text),node=para?.firstChild;if(!node)throw new Error('paragraphe absent: '+text);const range=document.createRange(),selection=getSelection();range.setStart(node,text.indexOf('mot')+1);range.collapse(true);selection.removeAllRanges();selection.addRange(range);pre.focus()},phrase);
+    await p.keyboard.type('X');
+    const after=before.replace(phrase,phrase.replace('mot','mXot'));
+    assert.equal(await getMd(p),after,`${phrase}: le texte voisin et les blocs sont conservés`);
+    await synced(p,`(${phrase})`);
+    await p.keyboard.press('Control+z');
+    assert.equal(await getMd(p),before,`${phrase}: annuler restaure aussi les blocs`);
+    await p.keyboard.press('Control+y');
+    assert.equal(await getMd(p),after,`${phrase}: rétablir restaure exactement l’édition`);
+  }
+},{route:r=>{const request=r.request();if(request.url().includes('/mathjax/'))return r.fulfill({status:200,contentType:'application/javascript',body:MATHJAX_TEST_STUB});if(request.resourceType()==='image')return r.fulfill({status:200,contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="320"><rect width="640" height="320" fill="#8a5"/></svg>'});return r.abort()}}));
+
+test('mapping du défilement : ancres répétées, segments plats et dimensions nulles', () => withPage(async (p) => {
+  const result=await p.evaluate(()=>{const pairs=[[0,0],[10,20],[10,30],[20,50]],flat=[[0,0],[0,20],[0,20]];return {before:mapScroll(5,pairs),atDuplicate:mapScroll(10,pairs),afterDuplicate:mapScroll(15,pairs),reverseFlat:mapScroll(25,pairs,true),zero:mapScroll(0,flat),flatReverse:mapScroll(20,flat,true)}});
+  assert.deepEqual(result,{before:10,atDuplicate:20,afterDuplicate:40,reverseFlat:10,zero:0,flatReverse:0});
+}));
+
 test('défilement synchronisé entre le texte et le rendu', () => withPage(async (p) => {
   await setMd(p, REF);
   await p.evaluate(() => { src.scrollTop = (src.scrollHeight - src.clientHeight) / 2; });
@@ -67,6 +147,97 @@ test('défilement synchronisé entre le texte et le rendu', () => withPage(async
   const r = await p.evaluate(() => right.scrollTop / (right.scrollHeight - right.clientHeight));
   assert.ok(Math.abs(r - 0.5) < 0.05, 'ratio côté rendu : ' + r);
 }));
+
+test('défilement avec image Markdown après Mermaid : les repères source et aperçu restent associés', () => withPage(async (p) => {
+  const tall = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  const md = '# Début\n\n' + ('Paragraphe avant image avec assez de texte pour défiler.\n\n').repeat(8) +
+    '```mermaid\nflowchart LR\n A --> B\n```\n\n' + `<img src="${tall}" alt="Grande image" height="900">\n\n` +
+    ('Paragraphe après image avec assez de texte pour défiler.\n\n').repeat(12);
+  await setMd(p, md);
+  await p.waitForFunction(() => document.querySelectorAll('#pre img').length === 2);
+  await p.waitForFunction(() => [...document.querySelectorAll('#pre img')].every(i => i.complete && i.naturalWidth > 0));
+  await p.waitForTimeout(250); // attendre la stabilisation des scrolls déclenchés par le chargement asynchrone Mermaid
+  await p.evaluate(() => { src.scrollTop=0; right.scrollTop=0; });
+  await p.waitForTimeout(250);
+  await p.evaluate(() => { window.__scrollTrace=[]; [src,right].forEach(el=>el.addEventListener('scroll',()=>window.__scrollTrace.push({at:performance.now(),pane:el.id,scrollTop:el.scrollTop,sourceTop:src.scrollTop,rightTop:right.scrollTop}),{passive:true})); });
+  const anchors = await p.evaluate(() => { const result=scrollAnchors(),image=result.markers.find(m=>m.kind==='image');return {source:image.start,rendered:image.target.start,image,pairs:result.pairs}; });
+  await p.evaluate(y => { src.scrollTop = Math.max(0,y-src.clientHeight/2); }, anchors.source);
+  await p.waitForTimeout(180);
+  const atImage = await p.evaluate(() => {const {pairs,markers}=scrollAnchors(),image=markers.find(m=>m.kind==='image'),sourcePoint=src.scrollTop+src.clientHeight/2,rightPoint=right.scrollTop+right.clientHeight/2,img=document.querySelector('#pre img:not(.mermaid-block img)'),rect=img.getBoundingClientRect();return {source:{scrollTop:src.scrollTop,clientHeight:src.clientHeight,scrollHeight:src.scrollHeight},right:{scrollTop:right.scrollTop,clientHeight:right.clientHeight,scrollHeight:right.scrollHeight},sourcePoint,rightPoint,mappedSource:mapScroll(rightPoint,pairs,true),mappedRight:mapScroll(sourcePoint,pairs),image,renderedImage:{top:rect.top-pre.getBoundingClientRect().top,bottom:rect.bottom-pre.getBoundingClientRect().top},centerHit:document.elementFromPoint(right.getBoundingClientRect().left+right.clientWidth/2,right.getBoundingClientRect().top+right.clientHeight/2)?.closest('img')===img,dom:[...pre.children].map(el=>({tag:el.tagName,cls:el.className,text:el.innerText?.slice(0,40),top:el.getBoundingClientRect().top-pre.getBoundingClientRect().top,height:el.getBoundingClientRect().height})),trace:window.__scrollTrace}});
+  assert.ok(Math.abs(atImage.mappedSource-atImage.sourcePoint)<12 && atImage.centerHit, `le centre du rendu est sur l’image dont la ligne source est centrée (${JSON.stringify({anchors,atImage})})`);
+  await p.evaluate(() => {const {pairs,markers}=scrollAnchors(),image=markers.find(m=>m.kind==='image'),target=(image.target.start+image.target.end)/2-right.clientHeight/2;right.dispatchEvent(new WheelEvent('wheel',{deltaY:1}));right.scrollTop=Math.max(0,Math.min(right.scrollHeight-right.clientHeight,target));});
+  await p.waitForTimeout(180);
+  const reverse=await p.evaluate(()=>{const {pairs,markers}=scrollAnchors(),image=markers.find(m=>m.kind==='image'),sourcePoint=src.scrollTop+src.clientHeight/2,rightPoint=right.scrollTop+right.clientHeight/2;return {sourcePoint,rightPoint,mappedSource:mapScroll(rightPoint,pairs,true),image,sourceScrollTop:src.scrollTop,trace:window.__scrollTrace}});
+  assert.ok(reverse.sourcePoint>=reverse.image.start-12&&reverse.sourcePoint<=reverse.image.end+12&&Math.abs(reverse.sourcePoint-reverse.mappedSource)<12,`le défilement rendu→source garde la ligne de l’image au centre (${JSON.stringify(reverse)})`);
+}));
+
+test('défilement sémantique D1, D2 et D3 aux extrêmes, autour des blocs et après leur rendu', () => withPage(async (p) => {
+  const fixtures=[['D1',REF],['D2',MERMAID_EVAL],['D3',RECIPE]];
+  for(const [name,markdown] of fixtures){
+    await setMd(p,markdown);
+    await p.waitForFunction(()=>[...document.querySelectorAll('#pre img')].every(i=>i.complete&&i.naturalWidth>0));
+    const expectedMermaid=(markdown.match(/^```mermaid\s*$/gm)||[]).length;
+    if(expectedMermaid)await p.waitForFunction(n=>document.querySelectorAll('#pre .mermaid-block img').length===n&&[...document.querySelectorAll('#pre .mermaid-block img')].every(i=>i.complete&&i.naturalWidth>0),expectedMermaid);
+    if(name==='D1'){
+      await p.waitForFunction(()=>document.querySelector('#pre .math.block'));
+      await p.evaluate(()=>{const marker=scrollAnchors().markers.find(m=>m.kind==='math');src.scrollTop=Math.max(0,marker.start-src.clientHeight/2)});
+    }
+    await p.waitForFunction(()=>[...document.querySelectorAll('#pre .math')].every(el=>el.dataset.done==='1'));
+    await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    await p.waitForTimeout(100);
+    const fixtureInfo=await p.evaluate(()=>{const result=scrollAnchors();return {markers:result.markers.map(m=>({kind:m.kind,start:m.start,end:m.end,target:m.target})),pairs:result.pairs,source:{client:src.clientHeight,total:src.scrollHeight},rendered:{client:right.clientHeight,total:pre.scrollHeight}}});
+    assert.ok(fixtureInfo.pairs.every((pair,i,all)=>!i||pair[0]>=all[i-1][0]&&pair[1]>=all[i-1][1]),`${name}: les repères sont monotones (${JSON.stringify(fixtureInfo)})`);
+    for(const direction of ['source','rendered']){
+      await p.evaluate(which=>{const a=which==='source'?src:right;a.dispatchEvent(new WheelEvent('wheel',{deltaY:1}));a.scrollTop=0},direction);
+      await p.waitForTimeout(40);
+      let tops=await p.evaluate(()=>({source:src.scrollTop,sourceClient:src.clientHeight,rendered:right.scrollTop,renderedClient:right.clientHeight}));
+      assert.ok(tops.source<tops.sourceClient&&tops.rendered<tops.renderedClient,`${name}: le passage d’ouverture reste visible dans les deux volets (${JSON.stringify({direction,tops})})`);
+      await p.evaluate(which=>{const a=which==='source'?src:right;a.dispatchEvent(new WheelEvent('wheel',{deltaY:1}));a.scrollTop=a.scrollHeight-a.clientHeight},direction);
+      await p.waitForTimeout(40);
+      tops=await p.evaluate(()=>({source:src.scrollTop,sourceMax:src.scrollHeight-src.clientHeight,sourceClient:src.clientHeight,rendered:right.scrollTop,renderedMax:right.scrollHeight-right.clientHeight,renderedClient:right.clientHeight}));
+      assert.ok(tops.sourceMax-tops.source<tops.sourceClient/4&&tops.renderedMax-tops.rendered<tops.renderedClient/4,`${name}: le dernier passage reste dans la zone visible des deux volets (${JSON.stringify(tops)})`);
+    }
+    const markerCount=await p.evaluate(()=>scrollAnchors().markers.filter(m=>m.target).length);
+    for(let i=0;i<markerCount;i++){
+      for(const direction of ['source','rendered']){
+        const outcome=await p.evaluate(({index,direction})=>{
+          const {markers,pairs}=scrollAnchors(),marker=markers.filter(m=>m.target)[index],sourceCenter=(marker.start+marker.end)/2,renderedCenter=(marker.target.start+marker.target.end)/2;
+          const sourceSide=direction==='source',a=sourceSide?src:right,center=sourceSide?sourceCenter:renderedCenter;a.dispatchEvent(new WheelEvent('wheel',{deltaY:1}));a.scrollTop=Math.max(0,Math.min(a.scrollHeight-a.clientHeight,center-a.clientHeight/2));
+          return {kind:marker.kind,sourceCenter,renderedCenter,sourceCanCenter:sourceCenter>=src.clientHeight/2&&sourceCenter<=src.scrollHeight-src.clientHeight/2,renderedCanCenter:renderedCenter>=right.clientHeight/2&&renderedCenter<=right.scrollHeight-right.clientHeight/2,sourceRange:[marker.start,marker.end],renderedRange:[marker.target.start,marker.target.end],targetDelta:marker.target.end-marker.target.start};
+        },{index:i,direction});
+        await p.waitForTimeout(60);
+        const checked=await p.evaluate(({index,direction})=>{
+          const {markers,pairs}=scrollAnchors(),marker=markers.filter(m=>m.target)[index],sourcePoint=src.scrollTop+src.clientHeight/2,renderedPoint=right.scrollTop+right.clientHeight/2,sourceSide=direction==='source',mappedRendered=mapScroll(sourcePoint,pairs),mappedSource=mapScroll(renderedPoint,pairs,true),sameKind=markers.filter(m=>m.kind===marker.kind),ordinal=sameKind.indexOf(marker),nodes=marker.kind==='mermaid'?[...pre.querySelectorAll('.mermaid-block')]:marker.kind==='math'?[...pre.querySelectorAll('.math.block')]:[...pre.querySelectorAll('img')].filter(el=>!el.closest('.mermaid-block')),element=nodes[ordinal],rect=element.getBoundingClientRect(),targetPoint=rect.top-pre.getBoundingClientRect().top+(sourceSide?0:rect.height/2),centerY=right.getBoundingClientRect().top+right.clientHeight/2,centerX=right.getBoundingClientRect().left+right.clientWidth/2,hit=document.elementFromPoint(centerX,centerY);
+          return {kind:marker.kind,sourcePoint,renderedPoint,mappedSource,mappedRendered,sourceVisible:marker.end>=src.scrollTop-2&&marker.start<=src.scrollTop+src.clientHeight+2,renderedVisible:marker.target.end>=right.scrollTop-2&&marker.target.start<=right.scrollTop+right.clientHeight+2,elementFound:!!element,renderCenterInside:renderedPoint>=rect.top-pre.getBoundingClientRect().top-2&&renderedPoint<=rect.bottom-pre.getBoundingClientRect().top+2,hitTarget:!!element&&(hit===element||element.contains(hit)||hit?.contains(element)),targetPoint,sourceSide};
+        },{index:i,direction});
+        const centerable=outcome.sourceCanCenter&&outcome.renderedCanCenter;
+        assert.ok(checked.elementFound&&checked.sourceVisible&&checked.renderedVisible&&(!centerable||checked.renderCenterInside&&checked.hitTarget&&checked.sourcePoint>=outcome.sourceRange[0]-12&&checked.sourcePoint<=outcome.sourceRange[1]+12&&Math.abs(checked.sourcePoint-checked.mappedSource)<16),`${name} ${direction} ${outcome.kind} : le même passage reste visible (${JSON.stringify({...outcome,...checked})})`);
+      }
+    }
+  }
+},{route:r=>{const request=r.request();if(request.url().includes('/mathjax/'))return r.fulfill({status:200,contentType:'application/javascript',body:MATHJAX_TEST_STUB});if(request.resourceType()==='image')return r.fulfill({status:200,contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="#8a5"/></svg>'});return r.abort()}}));
+
+test('défilement D3 : les repères se recalculent après une édition au-dessus des images', () => withPage(async (p) => {
+  let markdown='# Préface ajoutée\n\n'+'Un paragraphe de préface déplace les repères du document.\n\n'+RECIPE;
+  const load=async()=>{
+    await setMd(p,markdown);
+    await p.waitForFunction(()=>[...document.querySelectorAll('#pre img')].every(i=>i.complete&&i.naturalWidth>0));
+    await p.waitForFunction(()=>document.querySelectorAll('#pre .mermaid-block img').length===3&&[...document.querySelectorAll('#pre .mermaid-block img')].every(i=>i.complete&&i.naturalWidth>0));
+    await p.waitForFunction(()=>[...document.querySelectorAll('#pre .math')].every(el=>el.dataset.done==='1'));
+    await p.waitForTimeout(80);
+  };
+  const checkSecondImage=async()=>{
+    const intended=await p.evaluate(()=>{const marker=scrollAnchors().markers.filter(m=>m.kind==='image'&&m.target)[1],center=(marker.start+marker.end)/2;src.dispatchEvent(new WheelEvent('wheel',{deltaY:1}));src.scrollTop=center-src.clientHeight/2;return {start:marker.start,end:marker.end,targetStart:marker.target.start,targetEnd:marker.target.end}});
+    await p.waitForTimeout(70);
+    const actual=await p.evaluate(()=>{const marker=scrollAnchors().markers.filter(m=>m.kind==='image'&&m.target)[1],img=[...pre.querySelectorAll('img')].filter(el=>!el.closest('.mermaid-block'))[1],rect=img.getBoundingClientRect(),sourcePoint=src.scrollTop+src.clientHeight/2,renderedPoint=right.scrollTop+right.clientHeight/2,hit=document.elementFromPoint(right.getBoundingClientRect().left+right.clientWidth/2,right.getBoundingClientRect().top+right.clientHeight/2);return {sourcePoint,renderedPoint,sourceRange:[marker.start,marker.end],renderedRange:[marker.target.start,marker.target.end],targetAtCenter:renderedPoint>=rect.top-pre.getBoundingClientRect().top&&renderedPoint<=rect.bottom-pre.getBoundingClientRect().top,hitImage:hit===img||img.contains(hit)}});
+    assert.ok(actual.sourcePoint>=actual.sourceRange[0]-10&&actual.sourcePoint<=actual.sourceRange[1]+10&&actual.targetAtCenter&&actual.hitImage,`l’image après édition reste le passage central (${JSON.stringify({intended,actual})})`);
+  };
+  await load();
+  await checkSecondImage();
+  markdown='# Préface encore plus longue\n\n'+('Du texte ajouté avant les ancres modifie la géométrie visible.\n\n').repeat(6)+markdown;
+  await load();
+  await checkSecondImage();
+},{route:r=>{const request=r.request();if(request.url().includes('/mathjax/'))return r.fulfill({status:200,contentType:'application/javascript',body:MATHJAX_TEST_STUB});if(request.resourceType()==='image')return r.fulfill({status:200,contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="#8a5"/></svg>'});return r.abort()}}));
 
 test('listes de tâches imbriquées : cocher, indenter, désindenter, Entrée, sortie de liste', () => withPage(async (p) => {
   await setMd(p, '- [x] A\n    - [ ] B\n- [ ] C');
@@ -251,7 +422,7 @@ test('liens : boîte de dialogue (insertion, Échap, Annuler, modification, retr
 
 const readClipboard = (p) => p.evaluate(async () => {
   const it = (await navigator.clipboard.read())[0];
-  return { html: await (await it.getType('text/html')).text(), text: await (await it.getType('text/plain')).text() };
+  return { types: it.types, html: it.types.includes('text/html') ? await (await it.getType('text/html')).text() : '', text: it.types.includes('text/plain') ? await (await it.getType('text/plain')).text() : '' };
 });
 
 test('copier pour Word : titres h1/h2 conservés, sans style en ligne', () => withPage(async (p) => {
@@ -264,6 +435,18 @@ test('copier pour Word : titres h1/h2 conservés, sans style en ligne', () => wi
   assert.ok(!/\sstyle=|contenteditable|<input/.test(c.html), 'HTML sobre');
   assert.ok(c.html.includes('\u2611') && c.html.includes('<table border="1"'));
   assert.equal(c.text, REF, 'le texte brut du presse-papiers est le Markdown source');
+}));
+
+test('bouton Word : une sélection du rendu copie uniquement le fragment sélectionné', () => withPage(async (p) => {
+  await setMd(p, '# Titre hors sélection\n\nPremier paragraphe à garder hors copie.\n\nDeuxième **paragraphe sélectionné**.\n\nDernier paragraphe hors copie.');
+  await p.evaluate(() => { const node = pre.querySelectorAll('p')[1], r = document.createRange(); r.selectNodeContents(node); const s = getSelection(); s.removeAllRanges(); s.addRange(r); pre.focus(); });
+  await p.click('#word');
+  await p.waitForFunction(() => document.getElementById('msg').textContent.startsWith('Copié :'));
+  const copied = await readClipboard(p);
+  assert.match(copied.html, /Deuxième <strong>paragraphe sélectionné<\/strong>/);
+  assert.doesNotMatch(copied.html, /Titre hors sélection|Premier paragraphe|Dernier paragraphe/);
+  assert.match(copied.text, /Deuxième \*\*paragraphe sélectionné\*\*/);
+  assert.doesNotMatch(copied.text, /Titre hors sélection|Premier paragraphe|Dernier paragraphe/);
 }));
 
 test('Ctrl+C sur une sélection du rendu : HTML propre + Markdown de la sélection', () => withPage(async (p) => {
@@ -323,6 +506,44 @@ test('permuter les volets : sens inversé, mémorisé, séparateur cohérent', (
   assert.ok(w[0] > w[1] + 300, 'séparateur à x=400 : la source (à droite) devient la plus large : ' + w);
   await p.click('#swap');
   [s, r] = await xs(); assert.ok(s < r, 'retour à la disposition d\'origine');
+}));
+
+test('documents : créer, basculer, annuler/confirmer la fermeture, recharger et télécharger', () => withPage(async (p) => {
+  await p.click('#docs');
+  await p.getByRole('button',{name:'Nouveau document'}).click();
+  await setMd(p,'Document secondaire non exporté');
+  await p.waitForTimeout(380);
+  await p.click('#docs');
+  assert.equal(await p.locator('.doc-row').count(),2,'le document initial et le nouveau sont ouverts');
+  await p.locator('.doc-row:not(.current) .doc-select').click();
+  assert.match(await getMd(p),/^# Le gâteau au chocolat/,'basculer restaure le document initial');
+  await p.click('#docs');
+  await p.locator('.doc-row:not(.current) .doc-select').click();
+  assert.equal(await getMd(p),'Document secondaire non exporté','basculer retrouve les modifications du second document');
+  await p.click('#docs');
+  const dismissed=p.waitForEvent('dialog').then(dialog=>dialog.dismiss());
+  await p.locator('.doc-row.current .doc-close').click();
+  await dismissed;
+  assert.equal(await p.locator('.doc-row.current .doc-select').textContent(),'Sans titre.md','annuler garde le document ouvert');
+  assert.equal(await getMd(p),'Document secondaire non exporté');
+  const accepted=p.waitForEvent('dialog').then(dialog=>dialog.accept());
+  await p.locator('.doc-row.current .doc-close').click();
+  await accepted;
+  assert.match(await getMd(p),/^# Le gâteau au chocolat/,'confirmer ferme le document et revient au précédent');
+
+  await p.getByRole('button',{name:'Nouveau document'}).click();
+  await setMd(p,'Texte conservé après rechargement');
+  await p.waitForTimeout(380);
+  await p.reload();
+  assert.equal(await getMd(p),'Texte conservé après rechargement','le brouillon local est restauré');
+  const downloadPromise=p.waitForEvent('download');
+  await p.click('#save');
+  const download=await downloadPromise;
+  assert.equal(download.suggestedFilename(),'Sans titre.md');
+  await p.waitForFunction(()=>document.getElementById('s-file').textContent.includes('Enregistré dans ce navigateur'));
+  await p.locator('#file').setInputFiles({name:'ouvert.md',mimeType:'text/markdown',buffer:Buffer.from('# Fichier ouvert\n\nContenu importé.')});
+  await p.waitForFunction(()=>document.getElementById('s-file').textContent.includes('[ouvert.md]'));
+  assert.equal(await getMd(p),'# Fichier ouvert\n\nContenu importé.','ouvrir un fichier charge sa source');
 }));
 
 test('bouton Word : icône seule (infobulle) et message de collage complet', () => withPage(async (p) => {
@@ -413,6 +634,11 @@ test('images locales relatives : association d’un dossier, aperçu et conserva
   assert.ok(result.sources.every(src => src.startsWith('blob:')));
   assert.match(result.markdown, /src="media\/capture\.gif"/);
   assert.ok(result.markdown.includes('![Logo](media/logo.gif)'));
+  await p.click('#word');
+  await p.waitForFunction(() => document.getElementById('msg').textContent.startsWith('Copié :'));
+  const copied = await readClipboard(p);
+  assert.match(copied.html, /data:image\/gif;base64,/i, 'les images blob locales sont embarquées dans le HTML copié; formats: ' + copied.types);
+  assert.doesNotMatch(copied.html, /blob:/i, 'aucune URL temporaire blob ne fuit dans le presse-papiers');
 }));
 
 test('image liée : double-clic pour modifier ou suivre le lien, retirer le lien ou supprimer l’image', () => withPage(async (p) => {
@@ -442,6 +668,13 @@ test('image liée : double-clic pour modifier ou suivre le lien, retirer le lien
 test('Mermaid : rendu hors ligne et édition du code depuis le crayon', () => withPage(async (p) => {
   await setMd(p, '```mermaid\nflowchart LR\n  A[Entrée] --> B[Sortie]\n```');
   await p.waitForFunction(() => document.querySelector('#pre .mermaid-block img')?.naturalWidth > 0);
+  await p.click('#word');
+  await p.waitForFunction(() => document.getElementById('msg').textContent.startsWith('Copié :'));
+  const copied = await readClipboard(p);
+  assert.match(copied.html, /<img[^>]+src="data:image\/png;base64,/i, 'le schéma Mermaid est copié en PNG pour les applications bureautiques');
+  assert.doesNotMatch(copied.html, /data:image\/svg\+xml/i);
+  const rasterSize = await p.evaluate(async (html) => { const src = new DOMParser().parseFromString(html, 'text/html').querySelector('img')?.src || ''; const image = new Image(); image.src = src; await image.decode(); return { width: image.naturalWidth, height: image.naturalHeight }; }, copied.html);
+  assert.ok(rasterSize.width >= 1000 && rasterSize.height >= 200, `PNG haute résolution attendu, reçu ${rasterSize.width}×${rasterSize.height}`);
   await p.click('#pre .mermaid-edit');
   assert.match(await p.inputValue('#diagram-code'), /B\[Sortie\]/);
   await p.fill('#diagram-code', 'flowchart LR\n  A --> B[Terminé]');

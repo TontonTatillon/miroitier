@@ -29,6 +29,7 @@ function renderDiagram(target,code){
       const image=document.createElement('img');
       image.alt='Diagramme Mermaid';image.src=url;
       target.replaceChildren(image);
+      document.dispatchEvent(new Event('miroitier-layout'));
     }catch{
       if(!current())return;
       const fallback=document.createElement('pre');

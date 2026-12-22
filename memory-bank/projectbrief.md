@@ -34,8 +34,11 @@ Miroitier est un éditeur Markdown local qui permet de saisir dans une source te
 - `npm run build` produit le fichier autonome.
 - Les tests unitaires et navigateur couvrent la conversion, les interactions et les invariants documentés.
 - Les chemins d'images originaux ne sont pas remplacés par des URL blob lors de la sérialisation.
+- Les parcours de l’utilisateur sont vérifiés sur les trois fixtures longues et mixtes définies dans [le plan de tests fonctionnels](../docs/PLAN_TESTS_FONCTIONNELS.md), dont synchronisation sémantique du défilement dans les deux sens.
+- Une suite rouge liée à une promesse du produit empêche de déclarer le lot terminé ; ne pas substituer un test de ratio simple à la vérification du contenu effectivement visible.
 
 ## Questions ouvertes
 
 - Matrice officielle des navigateurs et versions supportées : à confirmer.
 - Priorités de produit au-delà des demandes déjà réalisées : à confirmer.
+- Sélection synchronisée entre volets : non promise actuellement ; ne pas la présenter comme une fonction existante sans décision produit.

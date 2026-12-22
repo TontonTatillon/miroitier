@@ -332,7 +332,7 @@ function wordHtml(root){
   b.querySelectorAll('table').forEach(t=>{t.setAttribute('border','1');t.setAttribute('cellspacing','0');t.setAttribute('cellpadding','5')});
   b.querySelectorAll('td,th').forEach(c=>{if(c.style.textAlign)c.setAttribute('align',c.style.textAlign)});
   b.querySelectorAll('*').forEach(e=>{for(const a of [...e.attributes]){const n=a.name;
-    if(n=='style'||n=='class'||n=='id'||n=='contenteditable'||n=='spellcheck'||n=='type'||n=='checked'||n.startsWith('data-'))e.removeAttribute(n)}});
+    if(n=='style'||n=='class'||n=='id'||n=='contenteditable'||n=='spellcheck'||n=='type'||n=='checked'||(n.startsWith('data-')&&n!=='data-math-export'))e.removeAttribute(n)}});
   return '<html><body><!--StartFragment-->'+b.innerHTML+'<!--EndFragment--></body></html>';
 }
 

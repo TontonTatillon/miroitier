@@ -1,6 +1,6 @@
 # Avancement du projet
 
-- Actualisé : 2026-12-20
+- Actualisé : 2026-12-22
 - Commit de base : `main` / `origin/main` à `e1f30d9` ; changements locaux non commités. Toujours revérifier avant de travailler.
 - Jalon : lot images locales, liens d'images, documents multiples et commandes d'interface poussé sur GitHub.
 
@@ -14,27 +14,26 @@
 - Commits de livraison de travail : `ef73c5a` ; passation actualisée dans `1e73c55`. Les deux sont sur `origin/main`.
 - `archives/` est ignoré par Git (`.gitignore: /archives/`) et n'est pas suivi.
 
-## En cours
+## État validé au 22 décembre 2026
 
-- Bouton d'affichage des volets ajouté : cycle deux volets → source seule → aperçu seul.
-- Mermaid mis à jour de 11.17.2 à 12.4.1, version stable ; le flowchart d’évaluation cite les libellés qui contiennent des caractères réservés. Les notices de licence et l'exigence Node ont été mises à jour.
-- Vérification complète après ces changements : build réussi, 62 tests unitaires et 34 tests navigateur réussis. Le scénario navigateur Mermaid couvre le flowchart d’évaluation, le diagramme de séquence et Agentflow.
-- Correction du formatage inline dans la source : les espaces de bord restent hors des délimiteurs, et un second clic retire le format au lieu d'empiler des marqueurs. Couverture unitaire dédiée au helper et scénario Chromium des sélections avec espace final pour gras, italique, barré et code.
-- Ajout de scénarios fonctionnels Chromium pour les commandes de listes, citation, bloc de code, tableau, séparateur et cycle d'affichage des volets. La suite actuelle passe avec 67 tests unitaires et 38 tests navigateur.
+- Le plan de tests fonctionnels couvre D1 `reference.md`, D2 `index.html-redirection--README.md` et D3 `demo-miroitier-recette-chocolat.md`.
+- La frappe destructive de la capture initiale appartenait à MD Editor / VEditor / Pandoc. Les parcours Miroitier vérifient maintenant la frappe au milieu d’un mot dans la source et le gras, puis dans l’italique, le barré, le code inline, les liens, listes, citations, blocs de code et cellules de tableau ; ils vérifient le texte voisin, l’annulation et le rétablissement. Un scénario distinct édite avant une image, une formule MathJax et un diagramme Mermaid chargés.
+- C-02 est corrigé : les coordonnées du rendu sont calculées dans le repère de `#pre` sans ajouter une seconde fois `right.scrollTop`. Chaque image Markdown, bloc Mermaid et formule MathJax a un repère de début et de fin. Les SVG enfants des blocs Mermaid ne sont pas pris comme images Markdown.
+- La direction utilisateur n’est mise à jour qu’après un scroll accepté ; les scrolls miroirs n’inversent pas `lastSync`. Les rendus Mermaid et MathJax déclenchent une nouvelle synchronisation via `miroitier-layout`.
+- C-02, D2 Mermaid, D3 mixte, MathJax asynchrone, dimensions haut/bas, images multiples et édition au-dessus des ancres passent dans Chromium. Les images et le script MathJax sont simulés localement dans ces tests, sans requête réseau.
+- Le cycle documents couvre création, bascule, fermeture annulée/confirmée, stockage après rechargement, téléchargement Markdown et ouverture d’un fichier.
+- `npm test` reconstruit `dist/miroitier.html` (5 898 402 octets) puis réussit avec **67 tests unitaires et 47 tests navigateur** dans Chrome. Les mêmes 47 tests navigateur passent aussi dans Microsoft Edge ; les quatre scénarios fuzz sont inclus.
+- Collage Word de bureau observé : le document de démonstration complet est collé en 13 pages (2 099 mots). Le titre, les photos, les formules MathJax et les images de diagrammes Mermaid sont visibles dans Word. Le document de test n’a pas été enregistré.
+- Aucun commit ni push n’a été effectué.
 
-- Étendre la matrice fonctionnelle aux cas de création/fermeture de documents et à l'insertion de liens/images depuis le volet source.
+## Travail restant
 
-## À faire ensuite
-
-- **T-002 — Confirmer les navigateurs et versions supportés** avec le responsable produit avant d'en faire une exigence.
-- Après l'extension de couverture, actualiser ce fichier et `activeContext.md` avec les résultats observés.
-
-## Résultats de vérification connus
-
-- `npm run build` a réussi et a produit `dist/miroitier.html` (5 893 426 octets).
-- `npm run test:unit` : 67 réussis, 0 échec.
-- `npm run test:browser` : 38 réussis, 0 échec (Chromium).
-- Build et suites lancés après les changements de ce lot ; aucun commit ni push effectué.
+- Lot A : insertion au caret vérifiée dans les principaux formats/blocs et juste avant image/formule/Mermaid ; restent les suppressions, retours à la ligne et essais systématiques aux débuts/fins de conteneur.
+- C-01 : les blocs et extrêmes sémantiques passent ; les points exacts 25/50/75 % restent à automatiser.
+- Lots B/E : la majorité des commandes et le cycle principal des documents ont des tests ; restent la matrice exhaustive de sélection/répétition/undo-redo, les erreurs/annulations de fichiers et le retrait du dernier document.
+- Lots D/E : le presse-papiers HTML/texte est testé dans Chromium et le collage Word réel a été observé ; l’impression dans l’application cible et le choix manuel du dossier d’images restent à vérifier.
+- Lot F : les 47 tests navigateur passent avec Chrome et Edge. La matrice officielle des navigateurs/versions reste à confirmer ; Firefox n’a pas été testé.
+- `git diff --check` et les 13 tests de cohérence juridique/liens passent après la mise à jour documentaire. La revue a aussi retiré une ligne dupliquée de `src/diagrams.js` dans le tableau d’architecture.
 
 ## Limites de transfert
 

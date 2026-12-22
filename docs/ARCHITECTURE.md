@@ -12,11 +12,11 @@ Miroitier est une application web locale sans serveur. Le développement se fait
 | [src/styles.css](../src/styles.css) | Mise en page, thèmes, barre d'outils et styles d'impression |
 | [src/markdown.js](../src/markdown.js) | Conversion Markdown/HTML, nettoyage du HTML affiché, sérialisation et export Word |
 | [src/highlight.js](../src/highlight.js) | Colorisation de la source Markdown |
-| [src/diagrams.js](../src/diagrams.js) | Rendu des blocs Mermaid intégrés |
+| [src/diagrams.js](../src/diagrams.js) | File de rendu Mermaid et insertion asynchrone du SVG dans les blocs du volet aperçu |
 | [src/app.js](../src/app.js) | Édition bidirectionnelle, documents, historique, synchronisation, stockage navigateur et commandes |
 | [src/editors.js](../src/editors.js) | Dialogues d'édition d'image/lien et de diagramme |
 | [build.mjs](../build.mjs) | Assemblage du HTML autonome |
-| [test/unit/](../test/unit/) et [test/browser/](../test/browser/) | Tests de conversion et scénarios dans Chromium |
+| [test/unit/](../test/unit/) et [test/browser/](../test/browser/) | Tests de conversion et scénarios navigateur avec Chromium, Chrome et Edge |
 
 ## Flux principaux
 
@@ -26,12 +26,21 @@ Miroitier est une application web locale sans serveur. Le développement se fait
 4. Les documents et leurs états de sauvegarde sont persistés dans `localStorage`. Le téléchargement d'un fichier Markdown est une action distincte ; fermer un document modifié demande une confirmation.
 5. Le build incorpore Mermaid et les sources. MathJax est chargé du CDN uniquement lorsqu'un document contient des formules.
 
+## Synchronisation du défilement
+
+`src/app.js` associe dans l'ordre les marqueurs source aux images Markdown, blocs Mermaid et formules MathJax en bloc. Chaque marqueur fournit un début et une fin pour que la hauteur d'une image ou d'un diagramme corresponde à la ligne source qui l'a créé. Les images SVG contenues dans `.mermaid-block` sont exclues des images Markdown. Les positions des éléments rendus sont calculées dans le repère de `#pre`, sans ajouter le scroll de leur parent une seconde fois.
+
+Mermaid et MathJax peuvent modifier la géométrie après le rendu initial. Leurs changements déclenchent `miroitier-layout`, qui recalcule les repères et remappe le volet qui a reçu la dernière action utilisateur. Les scrolls programmatiques du volet miroir ne remplacent pas cette direction.
+
+État vérifié le 22 décembre 2026 : C-02 passe dans les deux sens. Les tests Chromium contrôlent le bloc réellement visible au centre, D1/D2/D3, MathJax rendu de façon asynchrone, images hautes, plusieurs images, plusieurs Mermaid et une édition au-dessus des repères. Les 47 tests navigateur passent sur Chrome et Edge ; les ressources d’images et MathJax sont simulées localement. Le collage du document de démonstration a aussi été vérifié dans Word de bureau. Voir les limites restantes dans `memory-bank/progress.md` et la matrice dans [PLAN_TESTS_FONCTIONNELS.md](PLAN_TESTS_FONCTIONNELS.md).
+
 ## Données et stockage
 
 - Les documents ouverts sont conservés dans le stockage local du navigateur ; ils ne sont pas transmis à un serveur.
 - Les fichiers image choisis sont gardés par le navigateur pendant la session au moyen d'URL blob. Il faut réassocier leur dossier après un rechargement.
 - L'export Markdown est un téléchargement. Le fichier HTML autonome est généré dans `dist/`.
 - Les tests de navigateur bloquent les requêtes HTTP(S) afin de garder leurs scénarios hermétiques.
+- Le plan des tests de bout en bout et les lots de reprise sont décrits dans [docs/PLAN_TESTS_FONCTIONNELS.md](PLAN_TESTS_FONCTIONNELS.md).
 
 ## Sécurité et frontières de confiance
 
@@ -41,4 +50,4 @@ Le contenu Markdown/HTML de l'utilisateur est converti et nettoyé avant afficha
 
 Aucun ADR historique n'a été identifié lors de l'adaptation. Ne pas reconstituer a posteriori des justifications manquantes ; ajouter un ADR lorsqu'une nouvelle décision durable le justifie.
 
-Les icônes, le comportement de fermeture et l'association d'images décrits ici correspondent au code versionné dans `main` au 18 décembre 2026. Pour l'état des validations restantes, consulter [memory-bank/progress.md](../memory-bank/progress.md) ; vérifier l'état Git courant avant de se fier à cette date.
+Les icônes, le comportement de fermeture et l'association d'images décrits ici correspondent au code local vérifié le 22 décembre 2026. Pour l'état des validations restantes, consulter [memory-bank/progress.md](../memory-bank/progress.md) ; vérifier l'état Git courant avant de se fier à cette date.

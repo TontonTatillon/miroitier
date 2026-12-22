@@ -110,6 +110,7 @@ main[data-view="source"] #left,main[data-view="preview"] #right{flex:1 1 100%;wi
 #pre .math{font-family:ui-monospace,Consolas,Menlo,monospace;font-size:.92em}
 #pre .math.block{display:block;text-align:center;margin:1em 0;overflow-x:auto}
 #pre .math svg{max-width:100%}
+#pre mjx-assistive-mml{position:absolute!important;clip:rect(1px,1px,1px,1px)!important;padding:0!important;border:0!important;height:1px!important;width:1px!important;overflow:hidden!important;display:block!important}
 #pre .rawhtml{margin:.8em 0}
 #pre .mermaid-block{margin:1em 0;break-inside:avoid}
 #pre .mermaid-edit{display:flex;margin:0 0 5px auto}

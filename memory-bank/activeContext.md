@@ -1,10 +1,11 @@
 # Contexte actif et point de reprise
 
-- Actualisé : 2026-12-20
+- Actualisé : 2026-12-22
 - Branche : `main`
 - Commit de base : `e1f30d9` (`Fiabiliser la passation multi-agent`), `main` alignée avec `origin/main` avant les changements locaux.
-- Dernière demande produit : renforcer les tests unitaires et fonctionnels de l'éditeur et corriger le bouton de texte barré.
-- État local : le bouton œil cyclique reste présent. Les wrappers Markdown inline déplacent les espaces en dehors des marqueurs et basculent le format au second clic. Build et suites complètes vérifiés : 67 tests unitaires et 38 tests navigateur. Voir [progress.md](progress.md).
+- Dernière demande : corriger C-02 puis élargir les tests fonctionnels des lots A–F, en préservant les modifications locales et sans commit/push. Les symptômes de frappe destructive montrés dans une capture concernaient un autre éditeur, pas Miroitier.
+- État local : C-02 est corrigé et vérifié dans les deux sens. `scrollAnchors()` associe le début et la fin des images Markdown, des blocs Mermaid et des formules MathJax ; les images enfants de Mermaid sont exclues. Les coordonnées du rendu sont relatives à `#pre` et ne rajoutent pas `right.scrollTop`. Les mises en page Mermaid/MathJax relancent la synchronisation sans inverser la dernière direction utilisateur. Voir [progress.md](progress.md) pour les résultats complets.
+- Dernière vérification : `npm test` passe avec 67 tests unitaires et 47 tests navigateur dans Chrome ; les 47 tests navigateur passent aussi dans Edge. Word de bureau a reçu le document de démonstration complet : 13 pages, 2 099 mots, avec formules MathJax et images Mermaid visibles.
 
 ## Livré dans le dernier lot
 
@@ -20,7 +21,9 @@ Le commit `1e73c55` a actualisé cette passation après la synchronisation GitHu
 
 ## Prochaine action
 
-Poursuivre l'extension de la couverture fonctionnelle des outils moins exercés (notamment insertion de lien/image depuis la source et commandes de fichiers). Le lot actuel couvre les formats inline, les blocs, le cycle d'affichage, les tableaux, les images, Mermaid, le thème, les documents et les actions de copie.
+1. Continuer les cas limites des lots A–E : suppression/retours à la ligne au caret, matrice des commandes, erreurs et annulations de fichiers, impression dans l’application cible et dossier d’images local.
+2. Automatiser sémantiquement les points 25/50/75 % du cas C-01 ; les cas sémantiques aux blocs et extrêmes passent déjà.
+3. La suite complète passe dans Chrome et Edge ; la matrice officielle et Firefox restent à définir/valider.
 
 ## Contexte de reprise et limites
 
