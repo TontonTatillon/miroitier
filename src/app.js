@@ -391,23 +391,6 @@ pre.addEventListener('keydown',e=>{
   pre.dispatchEvent(new Event('input'));
 });
 
-/* Copier vers Word : rendre autonomes les images locales et rasteriser les SVG Mermaid pour les éditeurs bureautiques. */
-async function clipboardImageHtml(html){
-  const box=document.createElement('div');box.innerHTML=html;
-  const dataUrl=blob=>new Promise(resolve=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>resolve('');r.readAsDataURL(blob)});
-  const rasterSvg=async src=>{
-    const image=new Image();image.src=src;try{await image.decode()}catch(e){return ''}
-    /* Mermaid-SVG enthält oft eine kleine Vorschaugröße. Für Word mehr Pixel, aber dieselbe logische Größe liefern. */
-    const scale=5,width=image.naturalWidth,height=image.naturalHeight,canvas=document.createElement('canvas');canvas.width=Math.ceil(width*scale);canvas.height=Math.ceil(height*scale);
-    const ctx=canvas.getContext('2d');if(!ctx)return '';ctx.scale(scale,scale);ctx.drawImage(image,0,0,width,height);try{return canvas.toDataURL('image/png')}catch(e){return ''}
-  };
-  for(const image of box.querySelectorAll('img')){
-    const src=image.getAttribute('src')||'';
-    if(src.startsWith('blob:')){try{const blob=await fetch(src).then(r=>r.ok?r.blob():null);if(blob){const embedded=await dataUrl(blob);if(embedded)image.src=embedded}}catch(e){}}
-    else if(/^data:image\/svg\+xml(?:;|,)/i.test(src)){const png=await rasterSvg(src);if(png){const width=image.width||image.naturalWidth,height=image.height||image.naturalHeight,displayScale=image.hasAttribute('data-math-export')?1:Math.min(680/width,540/height);image.src=png;image.width=Math.round(width*Math.max(1,displayScale));image.height=Math.round(height*Math.max(1,displayScale))}}
-  }
-  return box.innerHTML;
-}
 /* Copier vers Word : HTML propre (h1..h6 conservés, sans style en ligne) + Markdown en texte brut */
 function copyRich(html,text){
   const ae=document.activeElement,ss=src.selectionStart,se=src.selectionEnd,sd=src.selectionDirection;   /* le curseur du volet actif doit survivre à la copie */

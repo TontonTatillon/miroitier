@@ -20,6 +20,7 @@
 - **Édition de tableaux** dans le rendu : barre d'édition, `Tab` / `Maj+Tab`, flèches ↑ / ↓
 - **Barre d'état** : caractères (espaces et sauts de ligne compris), lettres, mots, lignes, position du curseur (Ln, Col, Pos), sélection et messages
 - **Copie vers Word** (HTML sobre : styles *Titre 1…6*, listes, tableaux) et **impression PDF** A4 avec coupures de page soignées
+- **Bookmarklet pour les pages Web** : copier une page ou une sélection vers Word depuis un favori, sans installer d'extension ([instructions et code](src/bookmarklet/README.md))
 - **Menu « À propos »** : version, licence, CGU, composants tiers
 - **Thème** système, clair ou sombre. Le bouton de thème mémorise le choix dans le navigateur.
 - **Diagrammes Mermaid** dans les blocs de code balisés `mermaid`. Le moteur est intégré au HTML et le crayon ouvre le code du diagramme et son aperçu côte à côte.
@@ -72,12 +73,18 @@ src/
   markdown.js           # Bibliothèque : Markdown→HTML, HTML→Markdown, export Word, plan structurel (tests)
   highlight.js          # Colorisation de la source (langage Markdown de Notepad++)
   app.js                # Interface : barre d'outils, historique, tableaux, barre d'état, copie Word
+  clipboard-images.js   # Préparation des images du presse-papiers, partagée avec le bookmarklet
+  bookmarklet/
+    copy-page-to-word.js # Source du bookmarklet autonome
+    README.md            # Installation, images et compatibilité navigateurs
   diagrams.js           # Rendu local des diagrammes avec Mermaid
   editors.js            # Dialogues d'édition d'image HTML et de diagramme
   favicon.svg           # Icône du fichier HTML autonome
 build.mjs               # Assemble src/ en un seul fichier dans dist/
 dist/
   miroitier.html        # Livrable autonome (généré par le build)
+  bookmarklet/
+    copy-page-to-word.bookmarklet.txt # URL javascript: prête à enregistrer dans un favori
 test/
   fixtures/             # reference.md : document de référence (≈ 3 pages A4)
   unit/                 # Tests unitaires (node:test + jsdom)

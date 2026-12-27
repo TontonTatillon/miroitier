@@ -1,5 +1,9 @@
 # Contexte actif et point de reprise
 
+- Actualisé : 2026-12-26
+- Dernier retour Word : après le partage d’onglet, le toast annonçait six captures mais Word ne recevait qu’une image, une petite capture floue de texte. Le bookmarklet resynchronise désormais les balises exportées avec les sources à chaque étape ; cette resynchronisation préserve aussi les URL `data:image/` déjà obtenues par capture, au lieu de les remplacer par l’URL source avant la copie finale. Le toast post-capture donne le nombre de PNG prêts.
+- Le sélecteur Brave avait aussi omis l’onglet appelant : `preferCurrentTab` était imbriqué dans `video` et `selfBrowserSurface` gardait sa valeur par défaut d’exclusion. Les deux options sont au niveau supérieur avec inclusion explicite. Build réussi ; retest navigateur/Word requis.
+- Le bookmarklet autonome est sous `src/bookmarklet/`, partage la préparation d'images avec Miroitier dans `src/clipboard-images.js`, et est généré vers `dist/bookmarklet/copy-page-to-word.bookmarklet.txt`. Il garde H1–H6, choisit une sélection puis `article`/`main`/`body`, incorpore blobs/SVG/canevas accessibles et laisse les images distantes en URL. Compatibilité prioritaire : Chrome, Brave, Edge de bureau ; Firefox prévu en best effort, collage Word non validé.
 - Actualisé : 2026-12-22
 - Branche : `main`
 - Commit de reprise avant la synchronisation Git : `3fb834a`, `main` et `origin/main` alignées ; le fetch demandé n’a trouvé aucun commit distant plus récent.

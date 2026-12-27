@@ -14,8 +14,10 @@ Miroitier est une application web locale sans serveur. Le développement se fait
 | [src/highlight.js](../src/highlight.js) | Colorisation de la source Markdown |
 | [src/diagrams.js](../src/diagrams.js) | File de rendu Mermaid et insertion asynchrone du SVG dans les blocs du volet aperçu |
 | [src/app.js](../src/app.js) | Édition bidirectionnelle, documents, historique, synchronisation, stockage navigateur et commandes |
+| [src/clipboard-images.js](../src/clipboard-images.js) | Conversion des URL blob et SVG pour les presse-papiers HTML de Word |
+| [src/bookmarklet/copy-page-to-word.js](../src/bookmarklet/copy-page-to-word.js) | Copie ponctuelle d'une page Web ou d'une sélection depuis un favori bookmarklet |
 | [src/editors.js](../src/editors.js) | Dialogues d'édition d'image/lien et de diagramme |
-| [build.mjs](../build.mjs) | Assemblage du HTML autonome |
+| [build.mjs](../build.mjs) | Assemblage du HTML autonome et du bookmarklet prêt à installer |
 | [test/unit/](../test/unit/) et [test/browser/](../test/browser/) | Tests de conversion et scénarios navigateur avec Chromium, Chrome et Edge |
 
 ## Flux principaux
@@ -25,6 +27,7 @@ Miroitier est une application web locale sans serveur. Le développement se fait
 3. Le rendu peut utiliser des URL blob temporaires pour les images d'un dossier choisi. Un marqueur conserve le chemin relatif original pour que ces URL temporaires ne soient pas écrites dans le Markdown.
 4. Les documents et leurs états de sauvegarde sont persistés dans `localStorage`. Le téléchargement d'un fichier Markdown est une action distincte ; fermer un document modifié demande une confirmation.
 5. Le build incorpore Mermaid et les sources. MathJax est chargé du CDN uniquement lorsqu'un document contient des formules.
+6. Le même helper `clipboardImageHtml()` est inclus dans Miroitier et dans la sortie autonome de `src/bookmarklet/`. Le bookmarklet est écrit sous `dist/bookmarklet/` ; il s'exécute à la demande dans l'onglet courant et ne requiert aucune extension.
 
 ## Synchronisation du défilement
 
