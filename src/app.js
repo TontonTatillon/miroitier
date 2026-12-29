@@ -115,6 +115,7 @@ function go(d){
 }
 document.addEventListener('keydown',e=>{
   if(!(e.ctrlKey||e.metaKey)||!dlg.hidden)return;
+  if(e.target.closest?.('.diagram-controls'))return;
   if(e.target!==src&&e.target!==pre&&!pre.contains(e.target))return;
   const k=e.key.toLowerCase();
   if(k=='z'&&!e.shiftKey){e.preventDefault();go(-1)}else if(k=='y'||(k=='z'&&e.shiftKey)){e.preventDefault();go(1)}
@@ -123,7 +124,7 @@ document.addEventListener('keydown',e=>{
   if(e.inputType=='historyUndo'){e.preventDefault();go(-1)}else if(e.inputType=='historyRedo'){e.preventDefault();go(1)}}));
 try{document.execCommand('defaultParagraphSeparator',false,'p')}catch(e){}
 src.addEventListener('input',e=>{render();later();track(src.value,isTyping(e))});
-pre.addEventListener('input',e=>{src.value=pre2md();dirtyPre=true;later();track(src.value,isTyping(e))});
+pre.addEventListener('input',e=>{if(e.target.closest?.('.diagram-controls'))return;src.value=pre2md();dirtyPre=true;later();track(src.value,isTyping(e))});
 pre.addEventListener('change',e=>{if(e.target.type=='checkbox'){e.target.toggleAttribute('checked',e.target.checked);pre.dispatchEvent(new Event('input'))}});
 pre.addEventListener('paste',e=>{e.preventDefault();document.execCommand('insertText',false,(e.clipboardData||window.clipboardData).getData('text/plain'))});
 pre.addEventListener('click',e=>{

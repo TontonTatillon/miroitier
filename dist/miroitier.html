@@ -134,6 +134,23 @@ main[data-view="source"] #left,main[data-view="preview"] #right{flex:1 1 100%;wi
 #pre .mermaid-block{margin:1em 0;break-inside:avoid}
 #pre .mermaid-edit{display:flex;margin:0 0 5px auto}
 .diagram-preview img{display:block;max-width:100%;height:auto;margin-inline:auto}
+.diagram-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px;width:max-content;max-width:100%;margin:0 0 6px auto;padding:4px;border:1px solid var(--line);border-radius:5px;background:var(--code);font:12px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif}
+.diagram-controls button{height:30px;min-width:30px;padding:2px 8px}
+.diagram-zoom{display:flex;align-items:center;gap:6px;margin:0;color:var(--mute);font-size:12px}
+.diagram-zoom input{width:clamp(100px,18vw,180px);height:24px;margin:0;accent-color:var(--acc)}
+.diagram-zoom-value{min-width:6.5ch;color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+.diagram-viewport{max-height:min(65vh,560px);overflow:auto;border:1px solid var(--line);border-radius:5px;background:var(--pane);scrollbar-color:var(--line) var(--code);cursor:grab;touch-action:pan-x pan-y}
+.diagram-viewport:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.diagram-viewport.is-panning{cursor:grabbing;user-select:none}
+.diagram-stage{display:flex;width:max-content;min-width:100%;justify-content:center;align-items:flex-start}
+.diagram-viewport img{max-width:none;margin:0}
+#pre .diagram-viewport img{max-height:none}
+dialog.diagram-fullscreen{position:fixed;inset:0;display:block;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;box-sizing:border-box;margin:0;padding:12px;border:0;background:var(--bg);color:var(--ink)}
+dialog.diagram-fullscreen:not([open]){display:none}
+dialog.diagram-fullscreen::backdrop{background:#000b}
+.diagram-fullscreen-panel{display:flex;flex-direction:column;width:100%;height:100%;min-height:0}
+.diagram-fullscreen .diagram-controls{flex:0 0 auto;justify-content:flex-start;width:100%;box-sizing:border-box;margin:0 0 8px}
+.diagram-fullscreen .diagram-viewport{flex:1;min-height:0;max-height:none}
 /* Barre d'état permanente (messages, statistiques, position du curseur) */
 #sb{display:flex;flex-wrap:wrap;align-items:stretch;border-top:1px solid var(--line);background:var(--bg);color:var(--mute);font:12.5px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
 #msg{flex:1 1 220px;min-width:0;padding:6px 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:background-color .9s ease,color .9s ease,box-shadow .9s ease}
@@ -164,13 +181,16 @@ button.fl svg:not(.fb){opacity:.15}
 :root{--bg:#fff;--pane:#fff;--ink:#000;--mute:#444;--line:#aaa;--acc:#000;--code:#f1efe8;--quote:#999;color-scheme:light}
 html,body{height:auto;background:#fff}
 body,main,#right{display:block;height:auto;overflow:visible}
-header,#tbar,#left,#div,#dlg,#about,#sb,.editor-modal,#pre .mermaid-edit{display:none!important}
+header,#tbar,#left,#div,#dlg,#about,#sb,.editor-modal,#pre .mermaid-edit,#pre .diagram-controls,dialog.diagram-fullscreen{display:none!important}
 #pre{padding:0;min-height:0;font-size:11pt;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 #pre h1,#pre h2,#pre h3,#pre h4,#pre h5,#pre h6,#pre dt{break-after:avoid;page-break-after:avoid}
 #pre pre,#pre blockquote,#pre img,#pre tr,#pre li,#pre dd,#pre .math.block,#pre .footnotes li,#pre hr{break-inside:avoid;page-break-inside:avoid}
 #pre p{orphans:3;widows:3}
 #pre thead{display:table-header-group}
 #pre pre{white-space:pre-wrap;overflow:visible}
+#pre .diagram-viewport{max-height:none;overflow:visible;border:0;background:transparent}
+#pre .diagram-stage{display:block;width:auto;min-width:0}
+#pre .diagram-viewport img{width:auto!important;max-width:100%;max-height:240mm;height:auto}
 #pre img{max-height:240mm}
 #pre a{color:#000;text-decoration:underline}
 #pre sup.fnref{color:#000}
@@ -608,7 +628,7 @@ function wordHtml(root){
   b.querySelectorAll('.math').forEach(m=>{const e=document.createElement(m.nodeName=='DIV'?'p':'i');e.textContent=m.dataset.tex;m.replaceWith(e)});
   b.querySelectorAll('figure.mermaid-block[data-mermaid]').forEach(m=>{
     const diagram=m.querySelector('img');
-    if(diagram)m.replaceWith(diagram);
+    if(diagram){diagram.style.removeProperty('width');diagram.style.removeProperty('max-width');m.replaceWith(diagram)}
     else{const e=document.createElement('pre');e.textContent=m.dataset.mermaid;m.replaceWith(e)}
   });
   b.querySelectorAll('.rawhtml').forEach(r=>r.replaceWith(...r.childNodes));
@@ -757,8 +777,135 @@ if(typeof module==='object'&&module.exports)module.exports={hlMd};
 /* Miroitier — Copyright (C) 2026 Adrien LANGLOIS */
 let mermaidEngine,mermaidId=0,mermaidTimer;
 let diagramQueue=Promise.resolve();
+const diagramZoomMax=4000;
 const diagramImages=new Map();
 const darkDiagramTheme=()=>getComputedStyle(document.documentElement).colorScheme==='dark';
+let diagramNavigationWatcher=false,diagramResizeObserver;
+
+function refreshDiagramNavigation(){
+  document.querySelectorAll('.diagram-viewport').forEach(viewport=>viewport.refreshDiagram?.());
+}
+
+function watchDiagramNavigation(){
+  if(diagramNavigationWatcher)return;
+  diagramNavigationWatcher=true;
+  if(typeof ResizeObserver==='function'){
+    const pane=document.getElementById('right');
+    if(pane){diagramResizeObserver=new ResizeObserver(refreshDiagramNavigation);diagramResizeObserver.observe(pane)}
+  }
+  window.addEventListener('resize',refreshDiagramNavigation,{passive:true});
+  document.addEventListener('miroitier-layout',refreshDiagramNavigation);
+}
+
+function diagramButton(label,text,className){
+  const button=document.createElement('button');
+  button.type='button';button.className=className;button.textContent=text;
+  button.title=label;button.setAttribute('aria-label',label);
+  return button;
+}
+
+function openDiagramFullscreen(sourceImage,initialZoom,opener){
+  const dialog=document.createElement('dialog');dialog.className='diagram-fullscreen';
+  dialog.setAttribute('aria-label','Diagramme Mermaid en plein écran');
+  const panel=document.createElement('section');panel.className='diagram-fullscreen-panel';
+  const loading=document.createElement('p');loading.textContent='Ouverture du diagramme…';
+  panel.append(loading);dialog.append(panel);document.body.append(dialog);
+  const image=document.createElement('img');image.alt=sourceImage.alt;
+  let rendered=false;
+  const render=()=>{
+    if(!dialog.open||rendered)return;
+    rendered=true;
+    addDiagramNavigation(panel,image,{fullscreen:true,initialZoom,onClose:()=>dialog.close()});
+    document.dispatchEvent(new Event('miroitier-layout'));
+  };
+  image.onload=render;
+  image.onerror=()=>{if(dialog.open){loading.textContent='Impossible d’afficher le diagramme.'}};
+  dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close()});
+  dialog.addEventListener('close',()=>{
+    dialog.remove();
+    if(opener?.isConnected)opener.focus();
+  });
+  dialog.addEventListener('cancel',event=>{event.preventDefault();dialog.close()});
+  dialog.showModal();
+  image.src=sourceImage.src;
+  if(image.complete&&image.naturalWidth)render();
+}
+
+function addDiagramNavigation(target,image,options={}){
+  const fullscreen=!!options.fullscreen;
+  const toolbar=document.createElement('div');
+  toolbar.className='diagram-controls';toolbar.setAttribute('role','group');
+  toolbar.setAttribute('aria-label','Navigation du diagramme Mermaid');
+  const zoomOut=diagramButton('Réduire le diagramme','−','diagram-zoom-out');
+  const zoomIn=diagramButton('Agrandir le diagramme','+','diagram-zoom-in');
+  const fit=diagramButton('Ajuster à la fenêtre','Ajuster','diagram-fit');
+  const label=document.createElement('label');label.className='diagram-zoom';
+  const caption=document.createElement('span');caption.textContent='Zoom';
+  const range=document.createElement('input');range.type='range';range.min='1';range.max=String(diagramZoomMax);range.step='1';range.value='100';
+  range.setAttribute('aria-label','Zoom du diagramme');
+  const value=document.createElement('output');value.className='diagram-zoom-value';value.value='100 %';value.textContent='100 %';
+  label.append(caption,range,value);toolbar.append(zoomOut,label,zoomIn,fit);
+  if(fullscreen)toolbar.append(diagramButton('Quitter le plein écran','Quitter','diagram-fullscreen-close'));
+  else toolbar.append(diagramButton('Afficher le diagramme en plein écran','Plein écran','diagram-fullscreen-open'));
+
+  const viewport=document.createElement('div');
+  viewport.className='diagram-viewport';viewport.tabIndex=0;
+  viewport.setAttribute('role','region');viewport.setAttribute('aria-label','Zone de navigation du diagramme Mermaid');
+  const stage=document.createElement('div');stage.className='diagram-stage';
+  image.draggable=false;image.style.maxWidth='none';
+  stage.append(image);viewport.append(stage);target.replaceChildren(toolbar,viewport);
+
+  const naturalWidth=image.naturalWidth||1,naturalHeight=image.naturalHeight||1;
+  let zoom=100,fitWindow=false,drag=null;
+  const applyZoom=(requested,fitToWindow=false,resetPosition=false)=>{
+    const width=viewport.clientWidth;if(!width)return;
+    const oldWidth=Math.max(viewport.scrollWidth,width),oldHeight=Math.max(viewport.scrollHeight,viewport.clientHeight);
+    const centerX=viewport.scrollLeft+viewport.clientWidth/2,centerY=viewport.scrollTop+viewport.clientHeight/2;
+    const widthScale=Math.min(1,width/naturalWidth);
+    let next=Math.max(1,Math.min(diagramZoomMax,Math.round(requested)));
+    if(fitToWindow){
+      const maxHeight=fullscreen?Math.max(1,viewport.clientHeight):Math.min(window.innerHeight*.65,560);
+      const fitScale=Math.min(width/naturalWidth,maxHeight/naturalHeight);
+      next=Math.max(1,Math.min(diagramZoomMax,Math.floor(fitScale/widthScale*100)));
+    }
+    zoom=next;fitWindow=fitToWindow;
+    range.value=String(zoom);value.value=zoom+' %';value.textContent=zoom+' %';
+    image.style.width=Math.max(1,Math.round(naturalWidth*widthScale*zoom/100))+'px';
+    if(resetPosition){viewport.scrollLeft=0;viewport.scrollTop=0}
+    else{
+      viewport.scrollLeft=Math.max(0,centerX/oldWidth*Math.max(viewport.scrollWidth,width)-viewport.clientWidth/2);
+      viewport.scrollTop=Math.max(0,centerY/oldHeight*Math.max(viewport.scrollHeight,viewport.clientHeight)-viewport.clientHeight/2);
+    }
+  };
+  viewport.refreshDiagram=()=>applyZoom(zoom,fitWindow);
+  zoomOut.addEventListener('click',()=>applyZoom(Math.max(1,Math.min(zoom-1,Math.round(zoom/1.2)))));
+  zoomIn.addEventListener('click',()=>applyZoom(Math.min(diagramZoomMax,Math.max(zoom+1,Math.round(zoom*1.2)))));
+  range.addEventListener('input',()=>applyZoom(Number(range.value)));
+  fit.addEventListener('click',()=>applyZoom(zoom,true,true));
+  if(fullscreen)toolbar.querySelector('.diagram-fullscreen-close').addEventListener('click',options.onClose);
+  else toolbar.querySelector('.diagram-fullscreen-open').addEventListener('click',event=>openDiagramFullscreen(image,zoom,event.currentTarget));
+
+  viewport.addEventListener('pointerdown',event=>{
+    if(event.pointerType==='touch'||event.button!==0||viewport.scrollWidth<=viewport.clientWidth&&viewport.scrollHeight<=viewport.clientHeight)return;
+    const bounds=viewport.getBoundingClientRect();
+    if(event.clientX>=bounds.left+viewport.clientWidth||event.clientY>=bounds.top+viewport.clientHeight)return;
+    drag={id:event.pointerId,x:event.clientX,y:event.clientY,left:viewport.scrollLeft,top:viewport.scrollTop};
+    viewport.classList.add('is-panning');viewport.setPointerCapture(event.pointerId);event.preventDefault();
+  });
+  viewport.addEventListener('pointermove',event=>{
+    if(!drag||drag.id!==event.pointerId)return;
+    viewport.scrollLeft=drag.left-(event.clientX-drag.x);viewport.scrollTop=drag.top-(event.clientY-drag.y);event.preventDefault();
+  });
+  const endPan=()=>{drag=null;viewport.classList.remove('is-panning')};
+  viewport.addEventListener('pointerup',endPan);viewport.addEventListener('pointercancel',endPan);viewport.addEventListener('lostpointercapture',endPan);
+  watchDiagramNavigation();applyZoom(options.initialZoom||100,false,true);
+}
+
+function diagramError(target,code){
+  const fallback=document.createElement('pre');fallback.textContent=code;
+  const message=document.createElement('p');message.textContent='Diagramme Mermaid non valide.';
+  target.replaceChildren(message,fallback);
+}
 
 function renderDiagram(target,code){
   const dark=darkDiagramTheme(),key=JSON.stringify([dark,code]);
@@ -782,16 +929,18 @@ function renderDiagram(target,code){
       }
       if(!current())return;
       const image=document.createElement('img');
-      image.alt='Diagramme Mermaid';image.src=url;
-      target.replaceChildren(image);
-      document.dispatchEvent(new Event('miroitier-layout'));
+      image.alt='Diagramme Mermaid';
+      image.onload=()=>{
+        if(!current())return;
+        if(target.closest('figure.mermaid-block'))addDiagramNavigation(target,image);
+        else target.replaceChildren(image);
+        document.dispatchEvent(new Event('miroitier-layout'));
+      };
+      image.onerror=()=>{if(current())diagramError(target,code)};
+      image.src=url;
     }catch{
       if(!current())return;
-      const fallback=document.createElement('pre');
-      fallback.textContent=code;
-      const message=document.createElement('p');
-      message.textContent='Diagramme Mermaid non valide.';
-      target.replaceChildren(message,fallback);
+      diagramError(target,code);
     }
   });
   return diagramQueue;
@@ -978,6 +1127,7 @@ function go(d){
 }
 document.addEventListener('keydown',e=>{
   if(!(e.ctrlKey||e.metaKey)||!dlg.hidden)return;
+  if(e.target.closest?.('.diagram-controls'))return;
   if(e.target!==src&&e.target!==pre&&!pre.contains(e.target))return;
   const k=e.key.toLowerCase();
   if(k=='z'&&!e.shiftKey){e.preventDefault();go(-1)}else if(k=='y'||(k=='z'&&e.shiftKey)){e.preventDefault();go(1)}
@@ -986,7 +1136,7 @@ document.addEventListener('keydown',e=>{
   if(e.inputType=='historyUndo'){e.preventDefault();go(-1)}else if(e.inputType=='historyRedo'){e.preventDefault();go(1)}}));
 try{document.execCommand('defaultParagraphSeparator',false,'p')}catch(e){}
 src.addEventListener('input',e=>{render();later();track(src.value,isTyping(e))});
-pre.addEventListener('input',e=>{src.value=pre2md();dirtyPre=true;later();track(src.value,isTyping(e))});
+pre.addEventListener('input',e=>{if(e.target.closest?.('.diagram-controls'))return;src.value=pre2md();dirtyPre=true;later();track(src.value,isTyping(e))});
 pre.addEventListener('change',e=>{if(e.target.type=='checkbox'){e.target.toggleAttribute('checked',e.target.checked);pre.dispatchEvent(new Event('input'))}});
 pre.addEventListener('paste',e=>{e.preventDefault();document.execCommand('insertText',false,(e.clipboardData||window.clipboardData).getData('text/plain'))});
 pre.addEventListener('click',e=>{

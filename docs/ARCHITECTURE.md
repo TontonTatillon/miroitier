@@ -12,7 +12,7 @@ Miroitier est une application web locale sans serveur. Le développement se fait
 | [src/styles.css](../src/styles.css) | Mise en page, thèmes, barre d'outils et styles d'impression |
 | [src/markdown.js](../src/markdown.js) | Conversion Markdown/HTML, nettoyage du HTML affiché, sérialisation et export Word |
 | [src/highlight.js](../src/highlight.js) | Colorisation de la source Markdown |
-| [src/diagrams.js](../src/diagrams.js) | File de rendu Mermaid et insertion asynchrone du SVG dans les blocs du volet aperçu |
+| [src/diagrams.js](../src/diagrams.js) | File de rendu Mermaid, insertion asynchrone du SVG, commandes de zoom/déplacement et affichage temporaire en plein écran |
 | [src/app.js](../src/app.js) | Édition bidirectionnelle, documents, historique, synchronisation, stockage navigateur et commandes |
 | [src/clipboard-images.js](../src/clipboard-images.js) | Conversion des URL blob et SVG pour les presse-papiers HTML de Word |
 | [src/bookmarklet/copy-page-to-word.js](../src/bookmarklet/copy-page-to-word.js) | Copie ponctuelle d'une page Web ou d'une sélection depuis un favori bookmarklet |
@@ -26,8 +26,9 @@ Miroitier est une application web locale sans serveur. Le développement se fait
 2. Une édition du rendu est sérialisée par `html2md`, puis actualise la source et l'historique.
 3. Le rendu peut utiliser des URL blob temporaires pour les images d'un dossier choisi. Un marqueur conserve le chemin relatif original pour que ces URL temporaires ne soient pas écrites dans le Markdown.
 4. Les documents et leurs états de sauvegarde sont persistés dans `localStorage`. Le téléchargement d'un fichier Markdown est une action distincte ; fermer un document modifié demande une confirmation.
-5. Le build incorpore Mermaid et les sources. MathJax est chargé du CDN uniquement lorsqu'un document contient des formules.
-6. Le même helper `clipboardImageHtml()` est inclus dans Miroitier et dans la sortie autonome de `src/bookmarklet/`. Le bookmarklet est écrit sous `dist/bookmarklet/` ; il s'exécute à la demande dans l'onglet courant et ne requiert aucune extension.
+5. Le build incorpore Mermaid et les sources. Les figures Mermaid du volet rendu principal ont une barre de zoom indépendante (boutons, curseur de 1 à 4000 %, ajustement à la fenêtre) et une zone navigable par défilement ou glisser-déposer. Le bouton « Plein écran » ouvre une boîte de dialogue temporaire reprenant le zoom courant, avec une zone défilable qui occupe la fenêtre. Échap, le clic hors du diagramme ou « Quitter » la ferme. L'aperçu du dialogue d'édition garde son rendu simple. Les commandes ne sont pas sérialisées dans le Markdown; l'impression et la copie Word prennent le diagramme entier à sa taille adaptée.
+6. MathJax est chargé du CDN uniquement lorsqu'un document contient des formules.
+7. Le même helper `clipboardImageHtml()` est inclus dans Miroitier et dans la sortie autonome de `src/bookmarklet/`. Le bookmarklet est écrit sous `dist/bookmarklet/` ; il s'exécute à la demande dans l'onglet courant et ne requiert aucune extension.
 
 ## Synchronisation du défilement
 

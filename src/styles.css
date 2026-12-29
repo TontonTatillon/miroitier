@@ -115,6 +115,23 @@ main[data-view="source"] #left,main[data-view="preview"] #right{flex:1 1 100%;wi
 #pre .mermaid-block{margin:1em 0;break-inside:avoid}
 #pre .mermaid-edit{display:flex;margin:0 0 5px auto}
 .diagram-preview img{display:block;max-width:100%;height:auto;margin-inline:auto}
+.diagram-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px;width:max-content;max-width:100%;margin:0 0 6px auto;padding:4px;border:1px solid var(--line);border-radius:5px;background:var(--code);font:12px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif}
+.diagram-controls button{height:30px;min-width:30px;padding:2px 8px}
+.diagram-zoom{display:flex;align-items:center;gap:6px;margin:0;color:var(--mute);font-size:12px}
+.diagram-zoom input{width:clamp(100px,18vw,180px);height:24px;margin:0;accent-color:var(--acc)}
+.diagram-zoom-value{min-width:6.5ch;color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+.diagram-viewport{max-height:min(65vh,560px);overflow:auto;border:1px solid var(--line);border-radius:5px;background:var(--pane);scrollbar-color:var(--line) var(--code);cursor:grab;touch-action:pan-x pan-y}
+.diagram-viewport:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.diagram-viewport.is-panning{cursor:grabbing;user-select:none}
+.diagram-stage{display:flex;width:max-content;min-width:100%;justify-content:center;align-items:flex-start}
+.diagram-viewport img{max-width:none;margin:0}
+#pre .diagram-viewport img{max-height:none}
+dialog.diagram-fullscreen{position:fixed;inset:0;display:block;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;box-sizing:border-box;margin:0;padding:12px;border:0;background:var(--bg);color:var(--ink)}
+dialog.diagram-fullscreen:not([open]){display:none}
+dialog.diagram-fullscreen::backdrop{background:#000b}
+.diagram-fullscreen-panel{display:flex;flex-direction:column;width:100%;height:100%;min-height:0}
+.diagram-fullscreen .diagram-controls{flex:0 0 auto;justify-content:flex-start;width:100%;box-sizing:border-box;margin:0 0 8px}
+.diagram-fullscreen .diagram-viewport{flex:1;min-height:0;max-height:none}
 /* Barre d'état permanente (messages, statistiques, position du curseur) */
 #sb{display:flex;flex-wrap:wrap;align-items:stretch;border-top:1px solid var(--line);background:var(--bg);color:var(--mute);font:12.5px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
 #msg{flex:1 1 220px;min-width:0;padding:6px 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:background-color .9s ease,color .9s ease,box-shadow .9s ease}
@@ -145,13 +162,16 @@ button.fl svg:not(.fb){opacity:.15}
 :root{--bg:#fff;--pane:#fff;--ink:#000;--mute:#444;--line:#aaa;--acc:#000;--code:#f1efe8;--quote:#999;color-scheme:light}
 html,body{height:auto;background:#fff}
 body,main,#right{display:block;height:auto;overflow:visible}
-header,#tbar,#left,#div,#dlg,#about,#sb,.editor-modal,#pre .mermaid-edit{display:none!important}
+header,#tbar,#left,#div,#dlg,#about,#sb,.editor-modal,#pre .mermaid-edit,#pre .diagram-controls,dialog.diagram-fullscreen{display:none!important}
 #pre{padding:0;min-height:0;font-size:11pt;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 #pre h1,#pre h2,#pre h3,#pre h4,#pre h5,#pre h6,#pre dt{break-after:avoid;page-break-after:avoid}
 #pre pre,#pre blockquote,#pre img,#pre tr,#pre li,#pre dd,#pre .math.block,#pre .footnotes li,#pre hr{break-inside:avoid;page-break-inside:avoid}
 #pre p{orphans:3;widows:3}
 #pre thead{display:table-header-group}
 #pre pre{white-space:pre-wrap;overflow:visible}
+#pre .diagram-viewport{max-height:none;overflow:visible;border:0;background:transparent}
+#pre .diagram-stage{display:block;width:auto;min-width:0}
+#pre .diagram-viewport img{width:auto!important;max-width:100%;max-height:240mm;height:auto}
 #pre img{max-height:240mm}
 #pre a{color:#000;text-decoration:underline}
 #pre sup.fnref{color:#000}

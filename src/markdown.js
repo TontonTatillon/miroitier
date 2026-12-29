@@ -325,7 +325,7 @@ function wordHtml(root){
   b.querySelectorAll('.math').forEach(m=>{const e=document.createElement(m.nodeName=='DIV'?'p':'i');e.textContent=m.dataset.tex;m.replaceWith(e)});
   b.querySelectorAll('figure.mermaid-block[data-mermaid]').forEach(m=>{
     const diagram=m.querySelector('img');
-    if(diagram)m.replaceWith(diagram);
+    if(diagram){diagram.style.removeProperty('width');diagram.style.removeProperty('max-width');m.replaceWith(diagram)}
     else{const e=document.createElement('pre');e.textContent=m.dataset.mermaid;m.replaceWith(e)}
   });
   b.querySelectorAll('.rawhtml').forEach(r=>r.replaceWith(...r.childNodes));

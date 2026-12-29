@@ -35,6 +35,7 @@ Personnes qui rédigent ou révisent du Markdown et souhaitent voir et modifier 
 - La fermeture d'un document dont le contenu diffère du dernier export demande confirmation.
 - Un bouton œil dans la barre d'outils, juste à gauche du bouton de permutation des volets, fait défiler les affichages : source et aperçu, source seule, puis aperçu seul.
 - Les blocs Mermaid sont rendus par la version stable 12.4.1 embarquée ; le code source Mermaid reste conservé lors de l'édition et de la sérialisation.
+- Chaque diagramme Mermaid du volet rendu principal dispose de son propre zoom (−, curseur de 1 à 4000 %, +), d'un ajustement à la fenêtre et d'une zone défilable que l'on peut déplacer à la souris. Un affichage temporaire en plein écran reprend le zoom courant et permet de parcourir le diagramme avec les ascenseurs; Échap ou « Quitter » le referme. Ces commandes restent hors du Markdown et des exports.
 
 ## Contraintes d'expérience utilisateur et d'accessibilité
 
