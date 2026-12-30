@@ -4,7 +4,7 @@
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {build,transform} from 'esbuild';
-const r=f=>readFileSync(new URL('./src/'+f,import.meta.url),'utf8');
+const r=f=>readFileSync(new URL('./src/'+f,import.meta.url),'utf8').replace(/\r\n?/g,'\n');
 const root=fileURLToPath(new URL('.',import.meta.url));
 const [mermaid]=(await build({
   absWorkingDir:root,
@@ -13,7 +13,7 @@ const [mermaid]=(await build({
   charset:'ascii',legalComments:'inline',logLevel:'warning',supported:{'template-literal':false},
 })).outputFiles;
 const script=['markdown.js','highlight.js','diagrams.js','text-commands.js','clipboard-images.js','app.js','editors.js'].map(r).join('\n').replace('const DEMO={{DEMO}};',()=>`const DEMO=${JSON.stringify(r('demo.md'))};`);
-const notices=readFileSync(new URL('./legal/THIRD-PARTY-NOTICES.md',import.meta.url),'utf8');
+const notices=readFileSync(new URL('./legal/THIRD-PARTY-NOTICES.md',import.meta.url),'utf8').replace(/\r\n?/g,'\n');
 const html=r('index.html')
   .replace('{{FAVICON}}',()=>encodeURIComponent(r('favicon.svg')))
   .replace('{{THIRD_PARTY_NOTICES}}',()=>notices.replace(/<\/script/gi,'&lt;/script'))
