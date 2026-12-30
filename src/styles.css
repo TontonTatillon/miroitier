@@ -117,6 +117,8 @@ main[data-view="source"] #left,main[data-view="preview"] #right{flex:1 1 100%;wi
 .diagram-preview img{display:block;max-width:100%;height:auto;margin-inline:auto}
 .diagram-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px;width:max-content;max-width:100%;margin:0 0 6px auto;padding:4px;border:1px solid var(--line);border-radius:5px;background:var(--code);font:12px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif}
 .diagram-controls button{height:30px;min-width:30px;padding:2px 8px}
+.diagram-controls .diagram-fit-frame-width,.diagram-controls .diagram-fit-frame-height,.diagram-controls .diagram-fit-screen-height,.diagram-controls .diagram-fit-screen-width{min-width:36px;font:18px/1 system-ui,-apple-system,"Segoe UI",sans-serif}
+.diagram-controls .diagram-fit-screen-width{flex-direction:column;gap:0;line-height:.52}
 .diagram-zoom{display:flex;align-items:center;gap:6px;margin:0;color:var(--mute);font-size:12px}
 .diagram-zoom input{width:clamp(100px,18vw,180px);height:24px;margin:0;accent-color:var(--acc)}
 .diagram-zoom-value{min-width:6.5ch;color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}

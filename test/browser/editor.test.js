@@ -637,7 +637,7 @@ test('images locales relatives : association d’un dossier, aperçu et conserva
   await p.click('#word');
   await p.waitForFunction(() => document.getElementById('msg').textContent.startsWith('Copié :'));
   const copied = await readClipboard(p);
-  assert.match(copied.html, /data:image\/gif;base64,/i, 'les images blob locales sont embarquées dans le HTML copié; formats: ' + copied.types);
+  assert.match(copied.html, /data:image\/png;base64,/i, 'les GIF locaux sont rasterisés en PNG dans le HTML copié; formats: ' + copied.types);
   assert.doesNotMatch(copied.html, /blob:/i, 'aucune URL temporaire blob ne fuit dans le presse-papiers');
 }));
 

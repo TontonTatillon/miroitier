@@ -29,6 +29,24 @@ function diagramButton(label,text,className){
   return button;
 }
 
+function diagramAspectRatio(image){
+  try{
+    const source=decodeURIComponent(image.src.slice(image.src.indexOf(',')+1));
+    const viewBox=source.match(/\bviewBox\s*=\s*(["'])(.*?)\1/i)?.[2].trim().split(/[\s,]+/).map(Number);
+    if(viewBox?.length===4&&viewBox[2]>0&&viewBox[3]>0)return viewBox[2]/viewBox[3];
+  }catch{}
+  return (image.naturalWidth||1)/(image.naturalHeight||1);
+}
+
+let diagramScrollbarThickness;
+function getDiagramScrollbarThickness(){
+  if(diagramScrollbarThickness!==undefined)return diagramScrollbarThickness;
+  const probe=document.createElement('div');
+  probe.style.cssText='position:fixed;left:-100px;top:-100px;width:100px;height:100px;overflow:scroll;visibility:hidden';
+  document.body.append(probe);diagramScrollbarThickness=probe.offsetHeight-probe.clientHeight;probe.remove();
+  return diagramScrollbarThickness;
+}
+
 function openDiagramFullscreen(sourceImage,initialZoom,opener){
   const dialog=document.createElement('dialog');dialog.className='diagram-fullscreen';
   dialog.setAttribute('aria-label','Diagramme Mermaid en plein écran');
@@ -63,13 +81,19 @@ function addDiagramNavigation(target,image,options={}){
   toolbar.setAttribute('aria-label','Navigation du diagramme Mermaid');
   const zoomOut=diagramButton('Réduire le diagramme','−','diagram-zoom-out');
   const zoomIn=diagramButton('Agrandir le diagramme','+','diagram-zoom-in');
-  const fit=diagramButton('Ajuster à la fenêtre','Ajuster','diagram-fit');
+  const fitFrameWidth=diagramButton('Ajuster en largeur dans le cadre prévu','↔','diagram-fit-frame-width');
+  const fitFrameHeight=diagramButton('Ajuster en hauteur dans le cadre prévu','↕','diagram-fit-frame-height');
+  const fitScreenHeight=diagramButton('Ajuster en hauteur à toute la fenêtre','↟↡','diagram-fit-screen-height');
+  const fitScreenWidth=diagramButton('Ajuster en largeur à toute la fenêtre','','diagram-fit-screen-width');
+  const leftArrow=document.createElement('span');leftArrow.textContent='↞';leftArrow.setAttribute('aria-hidden','true');
+  const rightArrow=document.createElement('span');rightArrow.textContent='↠';rightArrow.setAttribute('aria-hidden','true');
+  fitScreenWidth.append(leftArrow,rightArrow);
   const label=document.createElement('label');label.className='diagram-zoom';
   const caption=document.createElement('span');caption.textContent='Zoom';
   const range=document.createElement('input');range.type='range';range.min='1';range.max=String(diagramZoomMax);range.step='1';range.value='100';
   range.setAttribute('aria-label','Zoom du diagramme');
   const value=document.createElement('output');value.className='diagram-zoom-value';value.value='100 %';value.textContent='100 %';
-  label.append(caption,range,value);toolbar.append(zoomOut,label,zoomIn,fit);
+  label.append(caption,range,value);toolbar.append(zoomOut,label,zoomIn,fitFrameWidth,fitFrameHeight,fitScreenHeight,fitScreenWidth);
   if(fullscreen)toolbar.append(diagramButton('Quitter le plein écran','Quitter','diagram-fullscreen-close'));
   else toolbar.append(diagramButton('Afficher le diagramme en plein écran','Plein écran','diagram-fullscreen-open'));
 
@@ -81,19 +105,27 @@ function addDiagramNavigation(target,image,options={}){
   stage.append(image);viewport.append(stage);target.replaceChildren(toolbar,viewport);
 
   const naturalWidth=image.naturalWidth||1,naturalHeight=image.naturalHeight||1;
-  let zoom=100,fitWindow=false,drag=null;
-  const applyZoom=(requested,fitToWindow=false,resetPosition=false)=>{
-    const width=viewport.clientWidth;if(!width)return;
+  let zoom=100,fitMode=null,drag=null;
+  const applyZoom=(requested,mode=null,resetPosition=false)=>{
+    const width=viewport.clientWidth;
+    if(!width){zoom=Math.max(1,Math.min(diagramZoomMax,Math.round(requested)));fitMode=mode;return}
     const oldWidth=Math.max(viewport.scrollWidth,width),oldHeight=Math.max(viewport.scrollHeight,viewport.clientHeight);
     const centerX=viewport.scrollLeft+viewport.clientWidth/2,centerY=viewport.scrollTop+viewport.clientHeight/2;
     const widthScale=Math.min(1,width/naturalWidth);
     let next=Math.max(1,Math.min(diagramZoomMax,Math.round(requested)));
-    if(fitToWindow){
-      const maxHeight=fullscreen?Math.max(1,viewport.clientHeight):Math.min(window.innerHeight*.65,560);
-      const fitScale=Math.min(width/naturalWidth,maxHeight/naturalHeight);
-      next=Math.max(1,Math.min(diagramZoomMax,Math.floor(fitScale/widthScale*100)));
+    if(mode==='frame-width'){
+      next=Math.max(1,Math.min(diagramZoomMax,Math.floor(width/(naturalWidth*widthScale)*100)));
+    }else if(mode==='frame-height'){
+      let frameHeight=fullscreen?viewport.clientHeight:Math.max(1,Math.min(window.innerHeight*.65,560)-2);
+      if(naturalWidth*frameHeight/naturalHeight>width)frameHeight=Math.max(1,frameHeight-getDiagramScrollbarThickness());
+      next=Math.max(1,Math.min(diagramZoomMax,Math.floor(frameHeight/(naturalHeight*widthScale)*100)));
+    }else if(mode==='screen-width'){
+      next=Math.max(1,Math.min(diagramZoomMax,Math.floor(window.innerWidth/(naturalWidth*widthScale)*100)));
+    }else if(mode==='screen-height'){
+      const screenHeight=document.querySelector('main')?.clientHeight||window.innerHeight;
+      next=Math.max(1,Math.min(diagramZoomMax,Math.floor(screenHeight/(naturalHeight*widthScale)*100)));
     }
-    zoom=next;fitWindow=fitToWindow;
+    zoom=next;fitMode=mode;
     range.value=String(zoom);value.value=zoom+' %';value.textContent=zoom+' %';
     image.style.width=Math.max(1,Math.round(naturalWidth*widthScale*zoom/100))+'px';
     if(resetPosition){viewport.scrollLeft=0;viewport.scrollTop=0}
@@ -102,11 +134,14 @@ function addDiagramNavigation(target,image,options={}){
       viewport.scrollTop=Math.max(0,centerY/oldHeight*Math.max(viewport.scrollHeight,viewport.clientHeight)-viewport.clientHeight/2);
     }
   };
-  viewport.refreshDiagram=()=>applyZoom(zoom,fitWindow);
+  viewport.refreshDiagram=()=>applyZoom(zoom,fitMode);
   zoomOut.addEventListener('click',()=>applyZoom(Math.max(1,Math.min(zoom-1,Math.round(zoom/1.2)))));
   zoomIn.addEventListener('click',()=>applyZoom(Math.min(diagramZoomMax,Math.max(zoom+1,Math.round(zoom*1.2)))));
   range.addEventListener('input',()=>applyZoom(Number(range.value)));
-  fit.addEventListener('click',()=>applyZoom(zoom,true,true));
+  fitFrameWidth.addEventListener('click',()=>applyZoom(zoom,'frame-width',true));
+  fitFrameHeight.addEventListener('click',()=>applyZoom(zoom,'frame-height',true));
+  fitScreenHeight.addEventListener('click',()=>applyZoom(zoom,'screen-height',true));
+  fitScreenWidth.addEventListener('click',()=>applyZoom(zoom,'screen-width',true));
   if(fullscreen)toolbar.querySelector('.diagram-fullscreen-close').addEventListener('click',options.onClose);
   else toolbar.querySelector('.diagram-fullscreen-open').addEventListener('click',event=>openDiagramFullscreen(image,zoom,event.currentTarget));
 
@@ -123,7 +158,9 @@ function addDiagramNavigation(target,image,options={}){
   });
   const endPan=()=>{drag=null;viewport.classList.remove('is-panning')};
   viewport.addEventListener('pointerup',endPan);viewport.addEventListener('pointercancel',endPan);viewport.addEventListener('lostpointercapture',endPan);
-  watchDiagramNavigation();applyZoom(options.initialZoom||100,false,true);
+  let initialFitMode=options.initialFitMode;
+  if(!fullscreen&&!initialFitMode)initialFitMode=diagramAspectRatio(image)<1?'screen-height':'frame-width';
+  watchDiagramNavigation();applyZoom(options.initialZoom||100,initialFitMode,true);
 }
 
 function diagramError(target,code){

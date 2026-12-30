@@ -38,6 +38,17 @@ Il s'exécute seulement après le clic et seulement dans l'onglet courant. Le me
 - Pour les images adaptatives, l'URL actuellement choisie par le navigateur (`currentSrc`) est utilisée. La taille HTML copiée suit la taille affichée à l'écran ; les pixels d'origine de l'image intégrée sont conservés.
 - Les images en arrière-plan CSS, le contenu de cadres inaccessibles et les canevas protégés contre la lecture ne peuvent pas toujours être copiés comme images autonomes.
 
+## Parcours vérifié avec Gemini dans Brave et Word
+
+Sur la conversation Gemini utilisée pour la validation, les images distantes ne sont pas lisibles par le bookmarklet avec CORS (`0/23` intégrées). Le collage HTML ordinaire dans Word n'a pas transporté ces images. Le bookmarklet propose maintenant **Télécharger N image(s) Gemini** pour appeler, une image à la fois et dans l'ordre de la sélection, le menu de téléchargement natif de Gemini. Brave ouvre sa boîte d'enregistrement pour chaque fichier ; le bookmarklet ne lit pas lui-même les octets bloqués par CORS.
+
+1. Sélectionne le texte et les images voulus, puis lance le bookmarklet.
+2. Clique **Télécharger N image(s) Gemini**. Enregistre le JPEG dans la boîte Brave ; après le retour à Gemini, clique sur le bouton de l'image suivante jusqu'à la fin du lot. Enregistre tous les fichiers dans le même dossier.
+3. Clique **Ajouter des images téléchargées** et sélectionne exactement les JPEG/PNG téléchargés, dans le même ordre que les images sélectionnées de haut en bas.
+4. Clique **Enregistrer un RTF pour Word**, puis ouvre le fichier `.rtf` créé dans Word.
+
+Test Gemini en direct dans Brave : une sélection d'un bloc de texte et d'une image a donné `1 img dans la sélection`, `0/1 intégrées`. Le nouveau bouton a ouvert la vue agrandie Gemini, actionné **Télécharger** depuis son menu, puis présenté la boîte d'enregistrement de Brave. Le JPEG enregistré fait 1 059 475 octets et mesure 1344 × 756 pixels. Le parcours d'intercalage RTF a également été vérifié séparément avec cinq JPEG distincts de 864 × 1152 pixels : Word affiche les cinq images nettes sur trois pages, chacune entre son paragraphe et sa légende. Le RTF doit être ouvert dans Word pour importer le lot ; un essai de copier-coller du document RTF vers un nouveau document n'a transféré qu'une image. Si Word affiche le bandeau Mode protégé, activer la modification du RTF local pour poursuivre le test ou le modifier.
+
 Les titres restent des éléments `h1` à `h6`. Word peut ainsi leur appliquer ses styles de titre, au lieu de recevoir seulement du texte visuellement agrandi.
 
 ## Navigateurs

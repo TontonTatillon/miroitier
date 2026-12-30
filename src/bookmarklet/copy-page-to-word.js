@@ -16,10 +16,6 @@ void (async()=>{
   const pageRoot=hasSelection?null:(document.querySelector('article')||document.querySelector('main')||document.body);
   const fragment=document.createElement('div');
   if(hasSelection)for(const selectedRange of ranges)fragment.append(selectedRange.cloneContents());else fragment.append(pageRoot.cloneNode(true));
-  if(hasSelection){
-    const element=node=>node.nodeType===1?node:node.parentElement,start=element(range.startContainer)?.closest('h1,h2,h3,h4,h5,h6'),end=element(range.endContainer)?.closest('h1,h2,h3,h4,h5,h6');
-    if(start&&start===end&&!fragment.querySelector('h1,h2,h3,h4,h5,h6')){const heading=document.createElement(start.tagName.toLowerCase());if(start.hasAttribute('style'))heading.setAttribute('style',start.getAttribute('style'));heading.append(...fragment.childNodes);fragment.append(heading)}
-  }
   if(!hasSelection){
     const originals=[...pageRoot.querySelectorAll('*')],copies=[...fragment.querySelectorAll('*')];
     const properties=['color','background-color','font-family','font-size','font-weight','font-style','text-decoration','text-align','line-height','vertical-align','white-space','border-top-color','border-top-style','border-top-width','border-right-color','border-right-style','border-right-width','border-bottom-color','border-bottom-style','border-bottom-width','border-left-color','border-left-style','border-left-width','padding-top','padding-right','padding-bottom','padding-left'];
@@ -86,6 +82,27 @@ void (async()=>{
     // must not erase images already found with Selection.containsNode().
     if(!sourceImages.length&&candidates.length)sourceImages=candidates;
   }
+  let missingSelectedImages=0;
+  if(hasSelection&&sourceImages.length){
+    const replacements=[];
+    for(let index=0;index<sourceImages.length;index++){
+      const source=sourceImages[index];if(!source.parentNode)continue;
+      const rect=source.getBoundingClientRect(),marker=source.ownerDocument.createElement('span');marker.setAttribute('data-miroitier-image-marker',String(index));marker.style.cssText=`display:inline-block;width:${Math.max(1,Math.round(rect.width))}px;height:${Math.max(1,Math.round(rect.height))}px`;
+      replacements.push({source,marker,index,url:sourceUrl(source),width:Math.max(1,Math.round(rect.width||source.width||1)),height:Math.max(1,Math.round(rect.height||source.height||1))});source.replaceWith(marker);
+    }
+    try{fragment.replaceChildren(...ranges.map(selectedRange=>selectedRange.cloneContents()))}
+    finally{for(const replacement of replacements)if(replacement.marker.parentNode)replacement.marker.replaceWith(replacement.source)}
+    const replacementByIndex=new Map(replacements.map(replacement=>[replacement.index,replacement])),markerCopies=[...fragment.querySelectorAll('[data-miroitier-image-marker]')];
+    missingSelectedImages=Math.max(0,sourceImages.length-markerCopies.length);
+    for(const marker of markerCopies){
+      const replacement=replacementByIndex.get(Number(marker.getAttribute('data-miroitier-image-marker')));if(!replacement)continue;
+      const image=document.createElement('img');if(replacement.url)image.setAttribute('src',replacement.url);image.width=replacement.width;image.height=replacement.height;image.style.width=`${replacement.width}px`;image.style.height=`${replacement.height}px`;marker.replaceWith(image);
+    }
+  }
+  if(hasSelection){
+    const element=node=>node.nodeType===1?node:node.parentElement,start=element(range.startContainer)?.closest('h1,h2,h3,h4,h5,h6'),end=element(range.endContainer)?.closest('h1,h2,h3,h4,h5,h6');
+    if(start&&start===end&&!fragment.querySelector('h1,h2,h3,h4,h5,h6')){const heading=document.createElement(start.tagName.toLowerCase());if(start.hasAttribute('style'))heading.setAttribute('style',start.getAttribute('style'));heading.append(...fragment.childNodes);fragment.append(heading)}
+  }
   syncImageCopies();
   fragment.querySelectorAll('picture source').forEach(node=>node.remove());
   const sourceCanvases=sourcesFor('canvas'),copyCanvases=[...fragment.querySelectorAll('canvas')];
@@ -113,6 +130,92 @@ void (async()=>{
   });
   syncImageCopies();
   const bodyHtml=fragment.innerHTML,plain=fragment.innerText||fragment.textContent||'',wrap=html=>'<html><body><!--StartFragment-->'+html+'<!--EndFragment--></body></html>';
+  const rtfText=value=>Array.from(String(value),character=>{
+    const code=character.codePointAt(0);if(character==='\\'||character==='{'||character==='}')return'\\'+character;if(character==='\n')return'\\line ';if(character==='\r')return'';if(code<128)return character;
+    const units=code<=0xffff?[code]:[0xd800+((code-0x10000)>>10),0xdc00+((code-0x10000)&1023)];return units.map(unit=>'\\u'+(unit>32767?unit-65536:unit)+'?').join('');
+  }).join('');
+  let localRtfFiles=[];
+  const buildRtf=async(root,files=[])=>{
+    let images=0,embedded=0;
+    const addPicture=async(blob,width,height,displayWidth=width,displayHeight=height)=>{
+      const type=(blob?.type||'').toLowerCase();if(!blob||!['image/png','image/jpeg'].includes(type))return'';
+      const bytes=new Uint8Array(await blob.arrayBuffer()),hex=Array.from(bytes,byte=>byte.toString(16).padStart(2,'0')).join(''),blip=type==='image/png'?'pngblip':'jpegblip';embedded++;
+      return'\\pard\\qc{\\pict\\'+blip+'\\picw'+width+'\\pich'+height+'\\picwgoal'+Math.round(displayWidth*15)+'\\pichgoal'+Math.round(displayHeight*15)+' '+hex+'}\\par\n';
+    };
+    const visit=async node=>{
+      if(node.nodeType===3)return rtfText(node.nodeValue||'');if(node.nodeType!==1)return'';
+      const tag=node.tagName.toLowerCase();if(tag==='br')return'\\line ';
+      if(tag==='img'){
+        const file=files[images++];if(file)try{const bitmap=await createImageBitmap(file),width=bitmap.width,height=bitmap.height;bitmap.close();const displayWidth=Math.max(1,node.width||width),displayHeight=Math.max(1,node.height||height);return await addPicture(file,width,height,displayWidth,displayHeight)}catch(e){return''}
+        const src=node.getAttribute('src')||'';try{
+          const blob=await fetch(src).then(response=>response.ok?response.blob():null),width=Math.max(1,node.naturalWidth||node.width||1),height=Math.max(1,node.naturalHeight||node.height||1),displayWidth=Math.max(1,node.width||width),displayHeight=Math.max(1,node.height||height);
+          return await addPicture(blob,width,height,displayWidth,displayHeight);
+        }catch(e){return''}
+      }
+      const children=(await Promise.all([...node.childNodes].map(visit))).join(''),block=/^(p|div|section|article|li|h[1-6]|tr)$/.test(tag),bold=/^(b|strong|h[1-6])$/.test(tag),italic=/^(i|em)$/.test(tag),prefix=tag==='li'?'\\bullet\\tab ':'';
+      return(block?'\\pard ':'')+(bold?'\\b ':'')+(italic?'\\i ':'')+prefix+children+(italic?'\\i0 ':'')+(bold?'\\b0 ':'')+(block?'\\par\n':'');
+    };
+    let content=(await Promise.all([...root.childNodes].map(visit))).join('');
+    return{value:'{\\rtf1\\ansi\\deff0\\uc1{\\fonttbl{\\f0 Arial;}}\\viewkind4\\pard\\f0\\fs20 '+content+'}',images,embedded};
+  };
+  const saveRtfForWord=async()=>{
+    if(localRtfFiles.length&&(missingSelectedImages||localRtfFiles.length!==fragment.querySelectorAll('img').length))throw new Error(`${localRtfFiles.length} fichier(s) sélectionné(s) pour ${sourceImages.length} image(s) repérée(s) ; sélectionne exactement la plage voulue puis les fichiers dans le même ordre de haut en bas`);
+    const result=await buildRtf(fragment,localRtfFiles);if(!result.embedded)throw new Error('aucune image accessible : importe les fichiers téléchargés depuis Gemini');
+    let handle=null;
+    if(window.showSaveFilePicker)handle=await window.showSaveFilePicker({suggestedName:'Miroitier-pour-Word.rtf',types:[{description:'Document RTF pour Word',accept:{'application/rtf':['.rtf']}}]});
+    const blob=new Blob([result.value],{type:'application/rtf'});
+    if(handle){const writable=await handle.createWritable();await writable.write(blob);await writable.close()}
+    else{const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='Miroitier-pour-Word.rtf';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),5000)}
+    return result;
+  };
+  const addSaveRtfAction=toast=>addBookmarkletAction(toast,'Enregistrer un RTF pour Word',async()=>{
+    if(!localRtfFiles.length&&!fragment.querySelector('img[src^="data:image/"]')){toast.textContent='Gemini bloque l’accès direct aux images · clique sur Ajouter des images téléchargées';addLocalRtfImagesAction(toast);return}
+    toast.textContent='Choisis où enregistrer le fichier RTF…';try{const result=await saveRtfForWord();showBookmarkletStatus(`RTF créé · ${result.embedded} image(s) intégrée(s)${result.embedded<result.images?` · ${result.images-result.embedded} ignorée(s)`:''} · ouvre le fichier dans Word`,7000)}catch(error){const next=showBookmarkletStatus(error?.name==='AbortError'?'Enregistrement annulé':'RTF indisponible : '+(error?.message||String(error)),0);addLocalRtfImagesAction(next);addSaveRtfAction(next)}
+  });
+  const addLocalRtfImagesAction=toast=>addBookmarkletAction(toast,'Ajouter des images téléchargées',async()=>{
+    toast.textContent='Choisis les images téléchargées depuis Gemini…';try{
+      let files=[];
+      if(window.showOpenFilePicker){const handles=await window.showOpenFilePicker({multiple:true,types:[{description:'Images pour Word',accept:{'image/jpeg':['.jpg','.jpeg'],'image/png':['.png']}}]});files=await Promise.all(handles.map(handle=>handle.getFile()))}
+      else files=await new Promise((resolve,reject)=>{const input=document.createElement('input');input.type='file';input.multiple=true;input.accept='image/jpeg,image/png';input.style.cssText='position:fixed;left:-10000px;top:-10000px';input.addEventListener('change',()=>{const chosen=[...input.files];input.remove();resolve(chosen)},{once:true});input.addEventListener('cancel',()=>{input.remove();reject(new DOMException('Sélection annulée','AbortError'))},{once:true});document.body.append(input);input.click()});
+      localRtfFiles=files.filter(file=>['image/png','image/jpeg'].includes((file.type||'').toLowerCase()));
+      if(!localRtfFiles.length)throw new Error('aucune image PNG ou JPEG sélectionnée');
+      if(missingSelectedImages||localRtfFiles.length!==fragment.querySelectorAll('img').length)throw new Error(`${localRtfFiles.length} fichier(s) sélectionné(s) pour ${sourceImages.length} image(s) repérée(s) ; sélectionne exactement la plage voulue puis les fichiers dans le même ordre de haut en bas`);
+      toast.textContent=`${localRtfFiles.length} image(s) prête(s) · intégration dans le texte, ordre de haut en bas · clique sur Enregistrer un RTF pour Word`;
+      addSaveRtfAction(toast);
+    }catch(error){const next=showBookmarkletStatus(error?.name==='AbortError'?'Sélection annulée':'Images locales indisponibles : '+(error?.message||String(error)),0);addLocalRtfImagesAction(next);if(localRtfFiles.length===fragment.querySelectorAll('img').length&&!missingSelectedImages)addSaveRtfAction(next)}
+  });
+  const geminiImages=sourceImages.filter(image=>{
+    try{return /^lh\d+\.(?:googleusercontent\.com|google\.com)$/i.test(new URL(sourceUrl(image),document.baseURI).hostname)&&!!image.closest('button,a')}catch(e){return false}
+  });
+  const controlLabel=element=>(element.getAttribute('aria-label')||element.title||element.textContent||'').trim();
+  const waitForControl=async(find,timeout=5000)=>{
+    const deadline=Date.now()+timeout;while(Date.now()<deadline){const match=find();if(match)return match;await new Promise(resolve=>setTimeout(resolve,80))}throw new Error('Gemini n’a pas affiché le contrôle attendu');
+  };
+  const geminiLightbox=()=>deepQueryAll(document,'[role="dialog"]').find(dialog=>deepQueryAll(dialog,'button').some(button=>/^(?:plus d[’']options|more options)$/i.test(controlLabel(button))));
+  const triggerGeminiDownload=async source=>{
+    if(!source?.isConnected)throw new Error('image Gemini introuvable dans la page');
+    const existing=geminiLightbox();if(existing){const close=deepQueryAll(existing,'button').find(button=>/^(?:fermer|close)$/i.test(controlLabel(button)));if(close){close.click();await waitForControl(()=>!geminiLightbox(),2500)}}
+    (source.closest('button')||source.closest('a')||source).click();
+    const dialog=await waitForControl(geminiLightbox),options=deepQueryAll(dialog,'button').find(button=>/^(?:plus d[’']options|more options)$/i.test(controlLabel(button)));
+    if(!options)throw new Error('menu des options Gemini introuvable');options.click();
+    const download=await waitForControl(()=>deepQueryAll(document,'[role="menuitem"]').find(item=>/^(?:télécharger|download)$/i.test(item.textContent.trim())),3000);
+    download.click();
+  };
+  const addGeminiDownloadAction=(toast,index=0)=>{
+    if(index>=geminiImages.length)return;
+    const label=index===0?`Télécharger ${geminiImages.length} image(s) Gemini`:`Télécharger l’image ${index+1}/${geminiImages.length}`;
+    addBookmarkletAction(toast,label,async()=>{
+      toast.textContent=`Ouverture de l’image ${index+1}/${geminiImages.length} dans Gemini…`;
+      try{
+        await triggerGeminiDownload(geminiImages[index]);
+        toast.textContent=`Téléchargement demandé pour l’image ${index+1}/${geminiImages.length} · enregistre le JPEG dans la boîte du navigateur`;
+        if(index+1<geminiImages.length)addGeminiDownloadAction(toast,index+1);
+        else toast.textContent+=` · enregistre toutes les images dans le même dossier, puis clique sur Ajouter des images téléchargées`;
+      }catch(error){
+        toast.textContent=`Téléchargement Gemini impossible : ${error?.message||String(error)}`;addGeminiDownloadAction(toast,index);
+      }
+    });
+  };
   const captureImages=async()=>{
     syncImageCopies();
     if(!navigator.mediaDevices?.getDisplayMedia)throw new Error('La capture d’onglet n’est pas disponible dans ce navigateur.');
@@ -168,14 +271,16 @@ void (async()=>{
     document.removeEventListener('copy',copyEvent);holder.remove();previous.removeAllRanges();if(oldRange)previous.addRange(oldRange);
   }
   const images=[...fragment.querySelectorAll('img')],embedded=images.filter(image=>(image.getAttribute('src')||'').startsWith('data:image/')).length;
-  const details=` · ${copyMethod||'méthode inconnue'} · ${plain.length} caractères · ${selectedImageCount} img dans la sélection · ${nearbyImageCount} proches · ${images.length} exportées · ${embedded}/${images.length} intégrées`;
+  const details=` · ${copyMethod||'méthode inconnue'} · ${plain.length} caractères · ${selectedImageCount} img ${hasSelection?'dans la sélection':'dans le contenu'} · ${nearbyImageCount} proches · ${images.length} exportées · ${embedded}/${images.length} intégrées`;
   const canCapture=!!(navigator.mediaDevices?.getDisplayMedia&&sourceImages.length),needsCapture=embedded<images.length||images.length<sourceImages.length;
   const status=showBookmarkletStatus(copied?'Copié pour Word'+details:'Copie impossible : presse-papiers refusé ou indisponible',copied&&needsCapture&&canCapture?0:copied?6000:5000);
+  if(copied&&images.length){addSaveRtfAction(status);addLocalRtfImagesAction(status);if(geminiImages.length)addGeminiDownloadAction(status)}
   if(copied&&needsCapture&&canCapture)addBookmarkletAction(status,'Capturer les images de l’onglet',async()=>{
     status.textContent='Choisis cet onglet dans le sélecteur de capture…';
     try{
       const count=await captureImages(),capturedImages=syncImageCopies(),nowEmbedded=capturedImages.filter(image=>(image.getAttribute('src')||'').startsWith('data:image/')).length;
       const next=showBookmarkletStatus(count?`${count} image(s) capturée(s) · ${nowEmbedded}/${capturedImages.length} image(s) PNG prêtes · clique pour copier puis recolle dans Word.`:`Aucune image capturée · vérifie que tu as choisi cet onglet et que chaque image tient dans la fenêtre.`,0);
+      if(count){addSaveRtfAction(next);addLocalRtfImagesAction(next)}
       if(count)addBookmarkletAction(next,'Copier les captures pour Word',async()=>{next.textContent='Copie des captures…';try{const method=await copyUpdatedFragment();showBookmarkletStatus(`Copié pour Word · ${method} · ${plain.length} caractères · ${nowEmbedded}/${capturedImages.length} images intégrées`,6000)}catch(error){showBookmarkletStatus('Copie des captures impossible : '+(error?.message||String(error)),6000)}});
     }catch(error){showBookmarkletStatus('Capture annulée ou impossible : '+(error?.message||String(error)),6000)}
   });

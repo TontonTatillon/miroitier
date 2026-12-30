@@ -50,4 +50,4 @@ Le build a réussi le 22 décembre 2026 dans `npm test` et a produit `dist/miroi
 
 - Le navigateur doit permettre de choisir un dossier pour associer les images relatives. Chrome et Edge ont passé la suite ; la matrice officielle reste à confirmer et Firefox n’a pas été testé.
 - Sur la machine de travail observée, une copie locale ignorée des dépendances de test est disponible sous `test-results/` ; elle n'est pas versionnée et n'est pas garantie sur une autre machine.
-- Versions Node/npm courantes observées le 17 décembre 2026 : Node 26.15.0 et npm 11.21.3. À revérifier sur toute autre machine.
+- Versions observées le 29 décembre 2026 sur la machine de reprise : Node.js 26.15.1 (`node.exe --version`) et npm 12.2.2 (`npm.cmd --version`). Le build et les tests n’ont pas été exécutés pendant cette reprise; ces versions sont observées, pas validées fonctionnellement ici. Dans PowerShell, `npm` a déclenché une erreur d’accès via le wrapper `npm.ps1`; l’appel direct à `npm.cmd` a fourni la version sans erreur.
